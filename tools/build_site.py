@@ -464,6 +464,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
    font-family:inherit;color:#7a7a86}
   .sideswitch button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
   .main{padding-top:92px}
+  .pmedia,.pinfo{touch-action:pan-y}
   .pmedia{height:38vh;min-height:220px;max-height:460px}
   .pinfo{padding:14px 14px 30px}
 }
@@ -797,16 +798,135 @@ function renderCompare() {
     b.onclick = () => stepImage(Number(b.dataset.d));
   });
   if (isMobile()) {
-    // 图片上左右滑：切换图片
-    document.querySelectorAll(".pmedia").forEach(m => {
-      addSwipe(m, () => stepImage(1), () => stepImage(-1));
-    });
-    // 其余区域左右滑：切换基准 / 对比
-    document.querySelectorAll(".pinfo").forEach(p => {
-      addSwipe(p, () => setSide("right"), () => setSide("left"));
-    });
+    attachImageDrag();
+    attachSideDrag();
   }
   syncScroll();
+}
+
+/* ---------- 跟手拖动 ---------- */
+function applyTracks() {
+  document.querySelectorAll(".mtrack").forEach(t => {
+    const left = t.dataset.side === "left";
+    const idx = left ? state.imgL : state.imgR;
+    t.style.transition = "";
+    t.style.transform = "translateX(-" + idx * 100 + "%)";
+  });
+  document.querySelectorAll(".pmedia .idx").forEach(el => {
+    const left = el.dataset.side === "left";
+    const n = currentNote();
+    const s = snapOf(left ? state.L : state.R, n);
+    const len = Math.max(1, s && s.images ? s.images.length : 1);
+    el.textContent = ((left ? state.imgL : state.imgR) + 1) + "/" + len;
+  });
+}
+
+function attachImageDrag() {
+  document.querySelectorAll(".pmedia").forEach(media => {
+    const track = media.querySelector(".mtrack");
+    if (!track) return;
+    const pane = media.closest(".pane");
+    const side = pane ? pane.dataset.side : "right";
+    const len = track.children.length;
+    if (len <= 1) return;
+
+    let sx = 0, sy = 0, dx = 0, dragging = false, decided = false;
+
+    media.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      dx = 0; dragging = true; decided = false;
+      track.style.transition = "none";
+    }, { passive: true });
+
+    media.addEventListener("touchmove", (e) => {
+      if (!dragging) return;
+      dx = e.touches[0].clientX - sx;
+      const dy = e.touches[0].clientY - sy;
+      if (!decided) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) { dragging = false; track.style.transition = ""; applyTracks(); return; }
+        decided = true;
+      }
+      const idx = side === "left" ? state.imgL : state.imgR;
+      const atStart = idx === 0 && dx > 0;          // 第一张再往右拉：阻尼，不回绕
+      const atEnd = idx === len - 1 && dx < 0;      // 最后一张再往左拉：阻尼
+      const offset = (atStart || atEnd) ? dx * 0.25 : dx;
+      track.style.transform = "translateX(calc(" + (-idx * 100) + "% + " + offset + "px))";
+    }, { passive: true });
+
+    media.addEventListener("touchend", () => {
+      if (!dragging) return;
+      dragging = false;
+      const idx = side === "left" ? state.imgL : state.imgR;
+      const w = media.clientWidth || 1;
+      let next = idx;
+      if (dx <= -w * 0.18) next = Math.min(len - 1, idx + 1);
+      else if (dx >= w * 0.18) next = Math.max(0, idx - 1);
+      setImageIndex(next);
+    }, { passive: true });
+  });
+}
+
+function setImageIndex(idx) {
+  const n = currentNote();
+  const sl = snapOf(state.L, n), sr = snapOf(state.R, n);
+  const lenL = Math.max(1, sl && sl.images ? sl.images.length : 1);
+  const lenR = Math.max(1, sr && sr.images ? sr.images.length : 1);
+  state.imgL = Math.min(idx, lenL - 1);
+  state.imgR = Math.min(idx, lenR - 1);
+  applyTracks();
+}
+
+function attachSideDrag() {
+  const cmp = document.getElementById("cmp");
+  if (!cmp) return;
+
+  document.querySelectorAll(".pinfo").forEach(el => {
+    let sx = 0, sy = 0, dx = 0, dragging = false, decided = false;
+
+    el.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      dx = 0; dragging = true; decided = false;
+      cmp.style.transition = "none";
+    }, { passive: true });
+
+    el.addEventListener("touchmove", (e) => {
+      if (!dragging) return;
+      dx = e.touches[0].clientX - sx;
+      const dy = e.touches[0].clientY - sy;
+      if (!decided) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) { dragging = false; cmp.style.transition = ""; snapSide(); return; }
+        decided = true;
+      }
+      const half = cmp.offsetWidth / 2;
+      const base = cmp.classList.contains("show-left") ? 0 : -half;
+      const atLeft = cmp.classList.contains("show-left") && dx > 0;
+      const atRight = !cmp.classList.contains("show-left") && dx < 0;
+      const offset = (atLeft || atRight) ? dx * 0.25 : dx;
+      cmp.style.transform = "translateX(" + (base + offset) + "px)";
+    }, { passive: true });
+
+    el.addEventListener("touchend", () => {
+      if (!dragging) return;
+      dragging = false;
+      const threshold = Math.min(120, cmp.offsetWidth / 5);
+      if (dx <= -threshold) setSide("right");
+      else if (dx >= threshold) setSide("left");
+      else snapSide();
+    }, { passive: true });
+  });
+}
+
+function snapSide() {
+  const cmp = document.getElementById("cmp");
+  if (!cmp) return;
+  cmp.style.transition = "";
+  cmp.style.transform = "";
 }
 
 function syncScroll() {
@@ -992,7 +1112,13 @@ function openSheet(hash) {
 
 function setSide(side) {
   const left = side === "left";
-  $("#cmp").classList.toggle("show-left", left);
+  const cmp = document.getElementById("cmp");
+  if (cmp) {
+    // 清掉拖动时写入的行内样式，交回 CSS 过渡
+    cmp.style.transform = "";
+    cmp.style.transition = "";
+    cmp.classList.toggle("show-left", left);
+  }
   document.querySelectorAll("#sideswitch button").forEach(x =>
     x.classList.toggle("on", x.dataset.s === side));
 }
