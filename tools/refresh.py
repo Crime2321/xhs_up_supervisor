@@ -295,7 +295,7 @@ def main():
 
     log("CHANGED: %d / %d" % (len(changed), len(notes)))
 
-    # 待处理 = 有编辑的笔记 + 仓库里还没有的笔记（全量补齐）
+    # 待处理队列 = 时间推进的笔记（含新笔记）
     queue = []
     queued = set()
     for n, rec, is_new, key, prev in changed:
@@ -304,7 +304,7 @@ def main():
         queue.append((n["id"], n["token"], n["title"], rec))
         queued.add(n["id"])
 
-    # 只更新仓库里已有的笔记；不主动回刷缺失的笔记
+    # 队列里只放时间推进的笔记；缺目录但没变化的笔记不动
 
     for nid, tok, title, rec in queue:
         folder, ok = export_note(nid, tok, title, ts_ms(rec.get("publishTime")),
