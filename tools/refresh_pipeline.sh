@@ -1,62 +1,66 @@
 #!/usr/bin/env bash
-# 小红书刷数流水线
-#   1. 增量检测有编辑的笔记并更新内容
-#   2. 重建可视化页面
-#   3. 发布到 nginx
-#   4. 提交并推送
-# 失败重试 3 次，仍失败则通过 Hermes 推送到微信。
+# 刷数流水线：按层级检查 -> 有变化才重建、发布、提交
+#   用法: refresh_pipeline.sh <tier>     tier=1/2/3
 set -uo pipefail
 
 REPO=/home/ubuntu/xhs_up_supervisor
-PY=/usr/bin/python3
-HERMES=/home/ubuntu/.hermes/hermes-agent/venv/bin/python
+TIER="${1:-1}"
 LOG=$REPO/logs/refresh.log
 LOCK=$REPO/logs/.refresh.lock
 MAX_TRY=3
 
 mkdir -p "$REPO/logs"
 
-# 防止重叠执行
+# 同一个浏览器不能被两轮同时占用：拿到锁再跑，等不到就退出
 exec 9>"$LOCK"
-if ! flock -n 9; then
-  echo "[$(date '+%F %T')] previous run still active, skip" >>"$LOG"
+if ! flock -w 1800 9; then
+  echo "[$(date '+%F %T')] tier $TIER: lock timeout, skip" >>"$LOG"
   exit 0
 fi
 
 say() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; }
 
-run_step() {
-  local name="$1"; shift
-  say "STEP $name"
-  if "$@" >>"$LOG" 2>&1; then
-    say "OK   $name"
-    return 0
-  fi
-  say "FAIL $name (exit $?)"
-  return 1
-}
+say "===== tier $TIER start (pid $$) ====="
 
-say "===== refresh started (pid $$) ====="
-ok=1
 attempt=1
 while [ "$attempt" -le "$MAX_TRY" ]; do
-  say "--- attempt $attempt/$MAX_TRY ---"
-  ok=1
-  run_step refresh  "$PY" "$REPO/tools/refresh.py"      || ok=0
-  [ "$ok" -eq 1 ] && { run_step build "$PY" "$REPO/tools/build_site.py" || ok=0; }
-  [ "$ok" -eq 1 ] && { run_step publish "$REPO/publish.sh" || ok=0; }
-  [ "$ok" -eq 1 ] && {
-    run_step commit bash -c "cd $REPO && git add -A && { git diff --cached --quiet || git commit -m 'data: 自动刷数'; } && { timeout 300 git push origin main || echo 'push failed (network)'; }" || ok=0
-  }
-  [ "$ok" -eq 1 ] && break
+  say "--- tier $TIER attempt $attempt/$MAX_TRY ---"
+
+  python3 "$REPO/tools/refresh.py" --tier "$TIER" >>"$LOG" 2>&1
+  rc=$?
+
+  if [ "$rc" -eq 0 ]; then
+    say "no change, skip build"
+    say "===== tier $TIER OK (no change) ====="
+    exit 0
+  fi
+
+  if [ "$rc" -eq 10 ]; then
+    say "changes found: commit data first, then rebuild"
+    # 先提交数据，让随后的构建能在 git log 里看到这次提交；
+    # 否则新导出的笔记会因为"没有提交记录"而在页面上显示为空。
+    if ! ( cd "$REPO" \
+           && git add -A \
+           && { git diff --cached --quiet || git commit -m "data: 自动刷数 (tier $TIER)"; } ) >>"$LOG" 2>&1; then
+      say "commit data failed"
+    fi
+    if python3 "$REPO/tools/build_site.py" >>"$LOG" 2>&1 \
+       && "$REPO/publish.sh" >>"$LOG" 2>&1 \
+       && ( cd "$REPO" \
+            && git add -A \
+            && { git diff --cached --quiet || git commit -m "build: 页面重建 (tier $TIER)"; } \
+            && { timeout 300 git push origin main || say "push failed (network)"; } ) >>"$LOG" 2>&1; then
+      say "===== tier $TIER OK (published) ====="
+      exit 0
+    fi
+    say "build/publish/commit failed"
+  else
+    say "refresh failed (exit $rc)"
+  fi
+
   sleep 60
   attempt=$((attempt + 1))
 done
 
-if [ "$ok" -ne 1 ]; then
-  say "===== refresh FAILED after ${MAX_TRY} attempts ====="
-  exit 1
-fi
-
-say "===== refresh OK ====="
-exit 0
+say "===== tier $TIER FAILED after $MAX_TRY attempts ====="
+exit 1

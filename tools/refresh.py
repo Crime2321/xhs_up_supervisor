@@ -11,8 +11,8 @@ import hashlib
 import itertools
 import json
 import os
-import random
 import re
+import sys
 import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
@@ -276,54 +276,56 @@ def main():
     idx = next_index()
     changed = []
 
-    # ---- 分级检查：最近 5 篇每小时，6-30 名每 6 小时，30 名以后每天 ----
-    now = time.time()
+    # ---- 按发布时间排名分片：tier1 = 1-5，tier2 = 6-30，tier3 = 31+ ----
+    tier = 1
+    if "--tier" in sys.argv:
+        try:
+            tier = int(sys.argv[sys.argv.index("--tier") + 1])
+        except Exception:
+            tier = 1
 
     def pub_ts(rec):
         try:
             return datetime.strptime(rec.get("publishTime", ""), "%Y-%m-%d %H:%M:%S") \
                 .replace(tzinfo=TZ).timestamp()
         except Exception:
-            return float("inf")      # 发布时间未知（新笔记）→ 当作最新，优先检查
+            return float("inf")      # 发布时间未知（新笔记）→ 排最前
 
     ordered = sorted(notes, key=lambda n: pub_ts(manifest.get(n["id"], {})), reverse=True)
-    due = []
-    for rank, n in enumerate(ordered, 1):
-        interval = 3600 if rank <= 5 else 21600 if rank <= 30 else 86400
-        rec = manifest.get(n["id"], {})
-        nxt = float(rec.get("nextCheck") or 0)
-        if now >= nxt:
-            due.append((rank, n, interval))
-    log("due: %d / %d (<=5 hourly, <=30 every 6h, rest daily)" % (len(due), len(notes)))
+    if tier == 1:
+        selected = ordered[:5]
+    elif tier == 2:
+        selected = ordered[5:30]
+    else:
+        selected = ordered[30:]
+    log("tier %d: checking %d / %d notes" % (tier, len(selected), len(notes)))
 
-    for rank, n, interval in due:
+    for rank, n in enumerate(selected, ordered.index(selected[0]) + 1 if selected else 1):
         light, err = tool("get_feed_detail", {"feed_id": n["id"], "xsec_token": n["token"],
                                               "load_all_comments": False})
         if err:
-            log("  [#%d] light fail %s: %s" % (rank, n["title"][:14], light[:60]))
+            log("  [rank %d] light fail %s: %s" % (rank, n["title"][:14], light[:60]))
             time.sleep(1.0)
             continue
         try:
             note = json.loads(light)["data"]["note"]
         except Exception:
-            log("  [#%d] parse fail %s" % (rank, n["title"][:14]))
+            log("  [rank %d] parse fail %s" % (rank, n["title"][:14]))
             continue
         fp = fingerprint(note)
         rec = manifest.setdefault(n["id"], {})
         rec.update({"title": n["title"], "token": n["token"], "pinned": n["pinned"],
                     "publishTime": fmt(note.get("time")) or rec.get("publishTime", ""),
-                    "lastChecked": now,
-                    # 下次检查时间加 ±10% 抖动，避免所有笔记长期同步在同一小时
-                    "nextCheck": now + interval * random.uniform(0.9, 1.1)})
+                    "lastChecked": time.time()})
         folder = rec.get("folder") or find_folder(n["id"])
         if folder:
             rec["folder"] = folder
         if fp != rec.get("内容指纹") or not folder:
             changed.append((n, fp, folder))
-            log("  [#%d] CHANGED %s" % (rank, n["title"][:20]))
+            log("  [rank %d] CHANGED %s" % (rank, n["title"][:20]))
         time.sleep(0.8)
 
-    log("CHANGED: %d / %d" % (len(changed), len(due)))
+    log("CHANGED: %d / %d (tier %d)" % (len(changed), len(selected), tier))
 
     for n, fp, folder in changed:
         new_folder, ok = export_note(n["id"], n["token"], n["title"], n["pinned"], idx, folder)
@@ -370,7 +372,12 @@ def main():
     json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
                "排序": "最近抓取", "笔记": tracked},
               open(TRACKED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    log("DONE notes=%d folders=%d changed=%d" % (len(notes), len(tracked), len(changed)))
+    json.dump({"tier": tier, "checked": len(selected), "changed": len(changed),
+               "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")},
+              open("/tmp/refresh_result.json", "w", encoding="utf-8"), ensure_ascii=False)
+    log("DONE tier=%d notes=%d folders=%d changed=%d" % (tier, len(notes), len(tracked), len(changed)))
+    if changed:
+        sys.exit(10)      # 10 = 有变化，供流水线判断是否需要重建发布
 
 
 if __name__ == "__main__":
