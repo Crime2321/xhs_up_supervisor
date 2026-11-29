@@ -433,7 +433,6 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
  border:1px solid #eeeef2;border-radius:5px;padding:0 5px}
 .ctime{font-size:10px;color:#b0b0b8;margin-left:5px}
 .csum{margin-top:6px;font-size:10.5px;color:#a8a8b2}
-.cfld{color:#5c6370;font-size:11px}
 .badge{font-size:9px;font-weight:700;border-radius:3px;padding:0 3px;margin-right:3px}
 .badge.A{background:#e6f7ec;color:#1a7f45}
 .badge.M{background:#fff4e0;color:#a86500}
@@ -1057,10 +1056,11 @@ function renderTimeline() {
   $("#tlbody").innerHTML = Object.keys(byDay).sort().map(d => {
     const cards = byDay[d].sort((a, b) => commitTime(a, n).localeCompare(commitTime(b, n))).map(c => {
       const ch = c.notes.find(x => x.folder === n.folder && x.blogger === n.blogger);
-      const badges = Object.keys(ch.statuses).map(st =>
-        '<span class="badge ' + st + '">' + (name[st] || st) + "</span>").join("");
-      const flds = (ch.fields || []).join(" · ");
-      return badges + (flds ? ' <span class="cfld">' + flds + "</span>" : "");
+      const sts = Object.keys(ch.statuses).map(st => {
+        const parts = ch.fields || [];
+        const badge = '<span class="badge ' + st + '">' + (name[st] || st) + "</span>";
+        return parts.length ? badge + parts.join(" · ") : badge;
+      }).filter(Boolean).join("　");
       const cls = c.hash === state.L ? "in-left" : c.hash === state.R ? "in-right" : "";
       const on = (c.hash === state.L || c.hash === state.R) ? "on" : "";
       return `<div class="commit ${on}"><div class="ccard ${cls}" draggable="true" data-h="${esc(c.hash)}">
