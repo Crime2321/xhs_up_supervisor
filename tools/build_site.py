@@ -176,6 +176,40 @@ for c in commits:
                   for g in groups.values()]
 commits.sort(key=lambda c: c["date"])
 
+
+def _version_state(commit_hash, prefix):
+    """某一版本里这篇笔记的标题/正文/标签/图片清单。"""
+    def readf(rel):
+        blob = git("show", "%s:%s/%s" % (commit_hash, prefix, rel), binary=True)
+        return blob.decode("utf-8", "replace") if blob else ""
+    tree = git("ls-tree", "-r", "--name-only", commit_hash, prefix + "/图片").strip()
+    imgs = tuple(sorted(l for l in tree.splitlines() if l.strip()))
+    return (readf("文字/标题.txt").strip(), readf("文字/正文.txt"),
+            readf("文字/标签.txt"), imgs)
+
+
+# 语义变更项：逐版本比较标题/正文/标签/图片，避免把“笔记全文.md 里的点赞数变化”算成文字变化
+for _n in notes:
+    _prefix = "data/%s/%s" % (_n["blogger"], _n["folder"])
+    _seq = [c for c in commits if any(f["path"].startswith(_prefix + "/") for f in c["files"])]
+    _prev = None
+    for _c in _seq:
+        _st = _version_state(_c["hash"], _prefix)
+        _labels = []
+        if _prev is not None:
+            if _st[0] != _prev[0]:
+                _labels.append("标题")
+            if _st[1] != _prev[1]:
+                _labels.append("正文")
+            if _st[2] != _prev[2]:
+                _labels.append("标签")
+            if _st[3] != _prev[3]:
+                _labels.append("图片")
+        for _ch in _c["notes"]:
+            if _ch["blogger"] == _n["blogger"] and _ch["folder"] == _n["folder"]:
+                _ch["fields"] = _labels
+        _prev = _st
+
 note_by_key = {n["blogger"] + "/" + n["folder"]: n for n in notes}
 snapshots = {}
 for c in commits:
@@ -399,6 +433,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
  border:1px solid #eeeef2;border-radius:5px;padding:0 5px}
 .ctime{font-size:10px;color:#b0b0b8;margin-left:5px}
 .csum{margin-top:6px;font-size:10.5px;color:#a8a8b2}
+.cfld{color:#5c6370;font-size:11px}
 .badge{font-size:9px;font-weight:700;border-radius:3px;padding:0 3px;margin-right:3px}
 .badge.A{background:#e6f7ec;color:#1a7f45}
 .badge.M{background:#fff4e0;color:#a86500}
@@ -1022,13 +1057,10 @@ function renderTimeline() {
   $("#tlbody").innerHTML = Object.keys(byDay).sort().map(d => {
     const cards = byDay[d].sort((a, b) => commitTime(a, n).localeCompare(commitTime(b, n))).map(c => {
       const ch = c.notes.find(x => x.folder === n.folder && x.blogger === n.blogger);
-      const sts = Object.keys(ch.statuses).map(st => {
-        const g = ch.statuses[st].groups;
-        const parts = Object.keys(g).filter(k => k === "文字" || k === "图片");
-        if (!parts.length) return "";
-        return '<span class="badge ' + st + '">' + (name[st] || st) + "</span>" +
-          parts.join(" · ");
-      }).filter(Boolean).join("　");
+      const badges = Object.keys(ch.statuses).map(st =>
+        '<span class="badge ' + st + '">' + (name[st] || st) + "</span>").join("");
+      const flds = (ch.fields || []).join(" · ");
+      return badges + (flds ? ' <span class="cfld">' + flds + "</span>" : "");
       const cls = c.hash === state.L ? "in-left" : c.hash === state.R ? "in-right" : "";
       const on = (c.hash === state.L || c.hash === state.R) ? "on" : "";
       return `<div class="commit ${on}"><div class="ccard ${cls}" draggable="true" data-h="${esc(c.hash)}">
