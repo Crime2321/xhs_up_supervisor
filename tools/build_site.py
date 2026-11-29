@@ -92,9 +92,11 @@ def load_notes(bdir):
             tracked = json.load(open(tp, encoding="utf-8")).get("笔记", [])
         except Exception:
             tracked = []
-    folders = [t["folder"] for t in tracked] if tracked else \
-        [f for f in sorted(os.listdir(bdir)) if os.path.isdir(os.path.join(bdir, f))]
     extra = {t["folder"]: t for t in tracked}
+    # 渲染仓库里所有抓取过的笔记；追踪清单只决定刷新范围
+    folders = [f for f in sorted(os.listdir(bdir))
+               if os.path.isdir(os.path.join(bdir, f))
+               and os.path.isfile(os.path.join(bdir, f, "数据", "数据.json"))]
     out = []
     for folder in folders:
         nd = os.path.join(bdir, folder)
