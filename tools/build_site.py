@@ -1249,7 +1249,7 @@ document.querySelectorAll("#sideswitch button").forEach(b => {
 
 renderBloggerSelect();
 resetCommits(currentNote());
-markSeen(currentNote());
+// 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
 renderAll();
 
 $("#tlupdated").textContent = D.builtAt ? "更新于 " + D.builtAt : "";
