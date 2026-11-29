@@ -447,6 +447,10 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
   .side{left:0;border-right:1px solid #ebebef;transform:translateX(-102%)}
   .tl{right:0;border-left:1px solid #ebebef;transform:translateX(102%)}
   .side.open,.tl.open{transform:none}
+  .side,.tl{overscroll-behavior:contain}
+  .note-list,.tl-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  /* 抽屉打开时锁住底层卡片的滚动 */
+  body.drawer-open .pane{overflow:hidden !important;touch-action:none}
   .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:65;opacity:0;pointer-events:none;transition:opacity .2s}
   .backdrop.show{opacity:1;pointer-events:auto}
   .mbar{display:flex;align-items:center;gap:8px;position:fixed;top:0;left:0;right:0;height:48px;z-index:62;
@@ -1092,12 +1096,14 @@ let pendingHash = null;
 function closeDrawers() {
   document.querySelectorAll(".side,.tl").forEach(e => e.classList.remove("open"));
   $("#backdrop").classList.remove("show");
+  document.body.classList.remove("drawer-open");
 }
 function openDrawer(sel) {
   closeDrawers();
   const el = document.querySelector(sel);
   if (el) el.classList.add("open");
   $("#backdrop").classList.add("show");
+  document.body.classList.add("drawer-open");
 }
 function closeSheet() {
   $("#sheet").classList.remove("show");
