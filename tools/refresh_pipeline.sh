@@ -46,7 +46,7 @@ while [ "$attempt" -le "$MAX_TRY" ]; do
   [ "$ok" -eq 1 ] && { run_step build "$PY" "$REPO/tools/build_site.py" || ok=0; }
   [ "$ok" -eq 1 ] && { run_step publish "$REPO/publish.sh" || ok=0; }
   [ "$ok" -eq 1 ] && {
-    run_step commit bash -c "cd $REPO && git add -A && { git diff --cached --quiet || git commit -m 'data: 自动刷数'; } && { git push origin main || true; }" || ok=0
+    run_step commit bash -c "cd $REPO && git add -A && { git diff --cached --quiet || git commit -m 'data: 自动刷数'; } && { timeout 90 git push origin main || true; }" || ok=0
   }
   [ "$ok" -eq 1 ] && break
   sleep 60
