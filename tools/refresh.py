@@ -16,7 +16,6 @@ TRACKED = os.path.join(BASE, "追踪清单.json")
 MCP = "http://127.0.0.1:18060/mcp"
 UID = "66df17dd000000001d031af8"
 TZ = timezone(timedelta(hours=8))
-TOP_N = 10
 UA_M = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
         "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -71,6 +70,13 @@ def fmt(ms):
         return datetime.fromtimestamp(int(ms) / 1000, TZ).strftime("%Y-%m-%d %H:%M:%S")
     except Exception:
         return ""
+
+
+def ts_ms(s):
+    try:
+        return int(datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ).timestamp() * 1000)
+    except Exception:
+        return 0
 
 
 def ssr_times(nid, tok):
@@ -288,11 +294,22 @@ def main():
         time.sleep(1.2)
 
     log("CHANGED: %d / %d" % (len(changed), len(notes)))
+
+    # 待处理 = 有编辑的笔记 + 仓库里还没有的笔记（全量补齐）
+    queue = []
+    queued = set()
     for n, rec, is_new, key, prev in changed:
         log("  %s %s  %s -> %s" % ("NEW" if is_new else "UPD", n["title"][:24],
                                    fmt(prev) if prev else "-", fmt(key)))
-        folder, ok = export_note(n["id"], n["token"], n["title"], key if key else 0, key if key else 0,
-                                 n["pinned"], idx, rec.get("folder", ""))
+        queue.append((n["id"], n["token"], n["title"], rec))
+        queued.add(n["id"])
+
+    # 只更新仓库里已有的笔记；不主动回刷缺失的笔记
+
+    for nid, tok, title, rec in queue:
+        folder, ok = export_note(nid, tok, title, ts_ms(rec.get("publishTime")),
+                                 ts_ms(rec.get("lastUpdateTime")),
+                                 rec.get("pinned", False), idx, rec.get("folder", ""))
         if ok:
             rec["folder"] = folder
             try:
@@ -300,29 +317,13 @@ def main():
             except Exception:
                 pass
 
-    # rank by maxTime, keep top N for the site
+    # 全量索引：所有已抓取的笔记，按最近更新时间排序
     ranked = sorted(manifest.items(), key=lambda kv: kv[1].get("maxTime") or 0, reverse=True)
-    tracked = []
-    for rank, (nid, rec) in enumerate(ranked[:TOP_N], 1):
-        if not rec.get("folder"):
-            log("top%d missing folder, exporting %s" % (rank, rec["title"][:20]))
-            folder, ok = export_note(nid, rec["token"], rec["title"],
-                                     int(datetime.strptime(rec["publishTime"], "%Y-%m-%d %H:%M:%S")
-                                         .replace(tzinfo=TZ).timestamp() * 1000) if rec.get("publishTime") else 0,
-                                     int(datetime.strptime(rec["lastUpdateTime"], "%Y-%m-%d %H:%M:%S")
-                                         .replace(tzinfo=TZ).timestamp() * 1000) if rec.get("lastUpdateTime") else 0,
-                                     rec.get("pinned", False), idx, rec.get("folder", ""))
-            if ok:
-                rec["folder"] = folder
-                try:
-                    idx = max(idx, int(folder.split("_", 1)[0]) + 1)
-                except Exception:
-                    pass
-        if rec.get("folder"):
-            tracked.append({"folder": rec["folder"], "rank": rank, "id": nid, "title": rec["title"],
-                            "pinned": rec.get("pinned", False),
-                            "publishTime": rec.get("publishTime", ""),
-                            "lastUpdateTime": rec.get("lastUpdateTime", "")})
+    tracked = [{"folder": rec["folder"], "rank": i, "id": nid, "title": rec.get("title", ""),
+                "pinned": rec.get("pinned", False),
+                "publishTime": rec.get("publishTime", ""),
+                "lastUpdateTime": rec.get("lastUpdateTime", "")}
+               for i, (nid, rec) in enumerate(ranked, 1) if rec.get("folder")]
 
     json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
                "说明": "以 max(发布时间, 编辑时间) 作为最近更新时间，仅更新时间变化的笔记内容",
