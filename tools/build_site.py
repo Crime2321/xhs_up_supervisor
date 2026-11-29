@@ -189,10 +189,13 @@ def _version_state(commit_hash, prefix):
 
 
 # 语义变更项：逐版本比较标题/正文/标签/图片，避免把“笔记全文.md 里的点赞数变化”算成文字变化
+_change_times = {}
 for _n in notes:
+    _key = _n["blogger"] + "/" + _n["folder"]
     _prefix = "data/%s/%s" % (_n["blogger"], _n["folder"])
     _seq = [c for c in commits if any(f["path"].startswith(_prefix + "/") for f in c["files"])]
     _prev = None
+    _ctime = ""
     for _c in _seq:
         _st = _version_state(_c["hash"], _prefix)
         _labels = []
@@ -205,6 +208,9 @@ for _n in notes:
                 _labels.append("标签")
             if _st[3] != _prev[3]:
                 _labels.append("图片")
+            if _labels:
+                _ctime = _c["date"][:19]     # 这一版就是变更发生的时间点
+        _change_times[(_c["hash"], _key)] = _ctime
         for _ch in _c["notes"]:
             if _ch["blogger"] == _n["blogger"] and _ch["folder"] == _n["folder"]:
                 _ch["fields"] = _labels
@@ -254,6 +260,13 @@ for c in commits:
         }
     if snap:
         snapshots[h] = snap
+
+# 每个版本用自己的变更时间，取不到才退回元数据里的值
+for _h, _snap in snapshots.items():
+    for _k, _s in _snap.items():
+        _t = _change_times.get((_h, _k))
+        if _t is not None:
+            _s["changeTime"] = _t
 
 payload = {"bloggers": bloggers, "notes": notes, "commits": commits,
            "snapshots": snapshots, "pool": POOL,
@@ -714,8 +727,8 @@ function paneHTML(side, hash, n) {
         ? `<span class="diffchip has">${sum.count} 处更新</span>`
         : `<span class="diffchip">无变化</span>`)
     : "";
-  const stamp = s ? (s.lastUpdate || s.publishTime || "") : "";
-  const stampLabel = s && s.lastUpdate ? "编辑" : "发布";
+  const stamp = s ? (s.changeTime || s.lastUpdate || s.publishTime || "") : "";
+  const stampLabel = s && s.changeTime ? "更新" : s && s.lastUpdate ? "编辑" : "发布";
   const slot = `<div class="slot ${side}">
       <span class="side-lbl">${lbl}</span>
       ${hash ? `<span class="when">${stamp ? stampLabel + " " + esc(stamp.slice(0, 16)) : ""}</span>`
@@ -1056,11 +1069,10 @@ function renderTimeline() {
   $("#tlbody").innerHTML = Object.keys(byDay).sort().map(d => {
     const cards = byDay[d].sort((a, b) => commitTime(a, n).localeCompare(commitTime(b, n))).map(c => {
       const ch = c.notes.find(x => x.folder === n.folder && x.blogger === n.blogger);
-      const sts = Object.keys(ch.statuses).map(st => {
-        const parts = ch.fields || [];
-        const badge = '<span class="badge ' + st + '">' + (name[st] || st) + "</span>";
-        return parts.length ? badge + parts.join(" · ") : badge;
-      }).filter(Boolean).join("　");
+      const badges = Object.keys(ch.statuses).map(st =>
+        '<span class="badge ' + st + '">' + (name[st] || st) + "</span>").join(" ");
+      const flds = (ch.fields || []).join(" · ");
+      return badges + (flds ? " " + flds : "");
       const cls = c.hash === state.L ? "in-left" : c.hash === state.R ? "in-right" : "";
       const on = (c.hash === state.L || c.hash === state.R) ? "on" : "";
       return `<div class="commit ${on}"><div class="ccard ${cls}" draggable="true" data-h="${esc(c.hash)}">
