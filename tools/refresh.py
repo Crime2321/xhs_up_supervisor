@@ -154,9 +154,11 @@ def export_note(nid, tok, title, pub, edit, pinned, idx):
     ii = note.get("interactInfo", {})
     imgs = note.get("imageList") or []
     url = "https://www.xiaohongshu.com/explore/%s?xsec_token=%s" % (nid, tok)
+    edited = edit if (pub and edit and edit > pub) else 0
     data = {
         "笔记ID": nid, "标题": title, "链接": url, "类型": note.get("type"),
-        "发布时间": fmt(pub), "最近编辑": fmt(edit), "置顶": bool(pinned),
+        "发布时间": fmt(pub), "最近编辑": fmt(edited), "内容保存时间": fmt(edit),
+        "置顶": bool(pinned),
         "IP属地": note.get("ipLocation"),
         "点赞数": ii.get("likedCount"), "收藏数": ii.get("collectedCount"),
         "评论总数": ii.get("commentCount"), "分享数": ii.get("sharedCount"),
