@@ -302,8 +302,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 
 .main{background:#f2f2f5;padding:16px;overflow:hidden}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:100%}
-.pane{display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;
- box-shadow:0 1px 3px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.05);min-width:0}
+.pane{display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow-y:auto;
+ box-shadow:0 1px 3px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.05);min-width:0;
+ scrollbar-width:none;-ms-overflow-style:none}
+.pane::-webkit-scrollbar{width:0;height:0;display:none}
 .pane.drag{outline:2px dashed #ff2442;outline-offset:-4px}
 .slot{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #f2f2f5;background:#fbfbfc;min-height:44px}
 .slot .side-lbl{font-size:10px;font-weight:700;color:#fff;background:#8a8a96;border-radius:4px;padding:1px 5px;flex:none}
@@ -319,7 +321,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .diffchip.has{background:#dafbe1;border-color:#a7e3b8;color:#116329;font-weight:600}
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
-.pmedia{position:relative;height:clamp(460px,65vh,860px);background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.pmedia{position:relative;height:34vh;min-height:220px;max-height:380px;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 .pmedia img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
 .pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
 .imgbadge{position:absolute;top:8px;left:8px;background:#1f883d;color:#fff;font-size:10px;padding:2px 7px;border-radius:5px}
@@ -327,7 +329,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
  background:rgba(0,0,0,.4);color:#fff;cursor:pointer;font-size:15px}
 .pmedia .prev{left:8px}.pmedia .next{right:8px}
 .pmedia .idx{position:absolute;bottom:8px;right:10px;background:rgba(0,0,0,.45);color:#fff;font-size:10px;padding:1px 7px;border-radius:9px}
-.pinfo{flex:1;overflow-y:auto;padding:14px 16px 30px;min-height:0}
+.pinfo{flex:1 0 auto;overflow:visible;padding:18px 20px 40px;min-height:0}
 .pinfo::-webkit-scrollbar{width:6px}
 .pinfo::-webkit-scrollbar-thumb{background:#e2e2e8;border-radius:6px}
 .p-author{display:flex;align-items:center;gap:7px;margin-bottom:10px}
@@ -753,7 +755,7 @@ function renderCompare() {
 
 let scrolling = false;
 function syncScroll() {
-  const panes = document.querySelectorAll(".pinfo");
+  const panes = document.querySelectorAll(".pane");
   if (panes.length < 2) return;
   panes.forEach(el => {
     el.onscroll = () => {
