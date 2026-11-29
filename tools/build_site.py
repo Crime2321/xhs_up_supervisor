@@ -238,9 +238,12 @@ for n in notes:
     prev = None
     for c in ordered:
         snap = (snapshots.get(c["hash"]) or {}).get(key)
+        if snap is None:
+            # 该提交里这篇笔记不存在（被删除或尚未纳入），不是笔记自身的变更
+            continue
         if prev is None or substantive(prev, snap):
             keep.append(c["hash"])
-        prev = snap if snap else prev
+        prev = snap
     visible[key] = keep
 
 payload["visible"] = visible
