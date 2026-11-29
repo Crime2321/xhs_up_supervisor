@@ -321,7 +321,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .diffchip.has{background:#dafbe1;border-color:#a7e3b8;color:#116329;font-weight:600}
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
-.pmedia{position:relative;height:34vh;min-height:220px;max-height:380px;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.pmedia{position:relative;height:46vh;min-height:280px;max-height:560px;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 .pmedia img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
 .pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
 .imgbadge{position:absolute;top:8px;left:8px;background:#1f883d;color:#fff;font-size:10px;padding:2px 7px;border-radius:5px}
