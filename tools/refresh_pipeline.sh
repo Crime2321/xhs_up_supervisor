@@ -50,6 +50,7 @@ while [ "$attempt" -le "$MAX_TRY" ]; do
             && git add -A \
             && { git diff --cached --quiet || git commit -m "build: 页面重建 (tier $TIER)"; } \
             && { timeout 300 git push origin main || say "push failed (network)"; } ) >>"$LOG" 2>&1; then
+      python3 "$REPO/tools/notify_changes.py" >>"$LOG" 2>&1 || say "notify failed"
       say "===== tier $TIER OK (published) ====="
       exit 0
     fi

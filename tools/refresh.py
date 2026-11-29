@@ -144,13 +144,42 @@ def next_index():
     return (max(nums) + 1) if nums else 1
 
 
+def old_snapshot(ndir):
+    """读出上一版内容，用于生成变更说明。"""
+    out = {"title": "", "desc": "", "tags": [], "imgs": []}
+    if not os.path.isdir(ndir):
+        return out
+    p = os.path.join(ndir, "数据", "数据.json")
+    if os.path.isfile(p):
+        try:
+            m = json.load(open(p, encoding="utf-8"))
+            out["title"] = m.get("标题", "")
+        except Exception:
+            pass
+    p = os.path.join(ndir, "文字", "正文.txt")
+    if os.path.isfile(p):
+        out["desc"] = open(p, encoding="utf-8").read()
+    p = os.path.join(ndir, "文字", "标签.txt")
+    if os.path.isfile(p):
+        out["tags"] = [t.strip() for t in open(p, encoding="utf-8") if t.strip()]
+    p = os.path.join(ndir, "数据", "原始JSON.json")
+    if os.path.isfile(p):
+        try:
+            note = json.load(open(p, encoding="utf-8"))["data"]["note"]
+            out["imgs"] = [img_id(im.get("urlDefault") or im.get("urlPre") or "")
+                           for im in note.get("imageList") or []]
+        except Exception:
+            pass
+    return out
+
+
 def export_note(nid, tok, title, pinned, idx, folder_hint=""):
-    """抓完整内容并落盘，返回 (folder, ok)。"""
+    """抓完整内容并落盘，返回 (folder, ok, changes)。"""
     txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
                                         "load_all_comments": True, "limit": 100})
     if err:
         log("  detail error: %s" % txt[:120])
-        return folder_hint, False
+        return folder_hint, False, []
     obj = json.loads(txt)
     note = obj["data"]["note"]
     com = obj["data"]["comments"]
@@ -165,6 +194,7 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
         folder = "%02d_%s" % (idx, safe(title))
         action = "new"
     ndir = os.path.join(BASE, folder)
+    prev = old_snapshot(ndir)
     for sub in ("图片", "文字", "评论", "数据"):
         os.makedirs(os.path.join(ndir, sub), exist_ok=True)
 
@@ -229,8 +259,24 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
             lines.append("   - %s: %s" % (s["用户"], s["内容"]))
     open(os.path.join(ndir, "评论", "评论_top50.md"), "w", encoding="utf-8").write("\n".join(lines))
 
-    log("  %s %s imgs=%d comments=%d" % (action, folder[:26], okimg, len(slim)))
-    return folder, True
+    new_ids = [img_id(im.get("urlDefault") or im.get("urlPre") or "") for im in imgs]
+    if action == "new" or not prev["title"]:
+        changes = ["新增笔记"]
+    else:
+        changes = []
+        if prev["title"] != title:
+            changes.append("标题")
+        if prev["desc"] != desc:
+            changes.append("正文")
+        if prev["tags"] != tags:
+            changes.append("标签")
+        if prev["imgs"] != new_ids:
+            changes.append("图片")
+        if not changes:
+            changes.append("内容")
+
+    log("  %s %s imgs=%d comments=%d changes=%s" % (action, folder[:26], okimg, len(slim), ",".join(changes)))
+    return folder, True, changes
 
 
 def main():
@@ -327,8 +373,9 @@ def main():
 
     log("CHANGED: %d / %d (tier %d)" % (len(changed), len(selected), tier))
 
+    details = []
     for n, fp, folder in changed:
-        new_folder, ok = export_note(n["id"], n["token"], n["title"], n["pinned"], idx, folder)
+        new_folder, ok, changes = export_note(n["id"], n["token"], n["title"], n["pinned"], idx, folder)
         if not ok:
             continue
         try:
@@ -342,6 +389,11 @@ def main():
             "publishTime": meta.get("发布时间", ""),
             "lastUpdateTime": "", "maxTime": 0,
         }
+        details.append({"title": meta.get("标题") or n["title"],
+                        "folder": new_folder,
+                        "changes": changes,
+                        "publishTime": meta.get("发布时间", ""),
+                        "at": meta.get("抓取时间", "")})
 
     # 统一重排索引：按内容指纹更新时间（抓取时间）倒序
     rows = []
@@ -373,6 +425,7 @@ def main():
                "排序": "最近抓取", "笔记": tracked},
               open(TRACKED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"tier": tier, "checked": len(selected), "changed": len(changed),
+               "details": details,
                "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")},
               open("/tmp/refresh_result.json", "w", encoding="utf-8"), ensure_ascii=False)
     log("DONE tier=%d notes=%d folders=%d changed=%d" % (tier, len(notes), len(tracked), len(changed)))
