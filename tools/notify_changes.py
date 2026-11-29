@@ -24,7 +24,7 @@ if not details:
     sys.exit(0)
 
 blogger = data.get("博主") or ""
-head = "【小红书%s】%d 篇有更新" % (" · " + blogger if blogger else "", len(details))
+head = "【%s】%d 篇有更新" % (blogger or "刷数", len(details))
 lines = [head, ""]
 for i, x in enumerate(details, 1):
     title = x.get("title") or "(无标题)"
