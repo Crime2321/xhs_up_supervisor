@@ -753,20 +753,28 @@ function renderCompare() {
   syncScroll();
 }
 
-let scrolling = false;
 function syncScroll() {
-  const panes = document.querySelectorAll(".pane");
+  const panes = Array.from(document.querySelectorAll(".pane"));
   if (panes.length < 2) return;
+
+  let lockUntil = 0;
   panes.forEach(el => {
-    el.onscroll = () => {
-      if (scrolling) return;
-      scrolling = true;
-      const ratio = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
+    el.addEventListener("scroll", () => {
+      // 自己是被同步驱动的那一侧：忽略这次事件，避免回声
+      if (el.__syncing) { el.__syncing = false; return; }
+      if (Date.now() < lockUntil) return;
+      lockUntil = Date.now() + 80;
+
+      const maxSelf = Math.max(1, el.scrollHeight - el.clientHeight);
+      const ratio = Math.min(1, Math.max(0, el.scrollTop / maxSelf));
+
       panes.forEach(other => {
-        if (other !== el) other.scrollTop = ratio * Math.max(1, other.scrollHeight - other.clientHeight);
+        if (other === el) return;
+        const maxOther = Math.max(1, other.scrollHeight - other.clientHeight);
+        other.__syncing = true;
+        other.scrollTop = ratio * maxOther;
       });
-      requestAnimationFrame(() => { scrolling = false; });
-    };
+    }, { passive: true });
   });
 }
 
