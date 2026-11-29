@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Incremental refresh: track max(publish, edit) per note and re-export only what changed."""
+"""增量刷新（内容指纹版）
+
+用 标题 + 正文 + 图片列表 计算指纹，与清单里保存的指纹比对：
+  变了 / 仓库里没有 → 重新抓取完整内容（含评论与数据）
+  没变 → 跳过
+
+不再依赖小红书网页的 lastUpdateTime（该接口已被反爬挡住）。
+"""
+import hashlib
 import itertools
 import json
 import os
 import re
 import time
-import urllib.parse
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
@@ -16,8 +23,6 @@ TRACKED = os.path.join(BASE, "追踪清单.json")
 MCP = "http://127.0.0.1:18060/mcp"
 UID = "66df17dd000000001d031af8"
 TZ = timezone(timedelta(hours=8))
-UA_M = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
-        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36")
 
@@ -72,36 +77,23 @@ def fmt(ms):
         return ""
 
 
-def ts_ms(s):
-    try:
-        return int(datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ).timestamp() * 1000)
-    except Exception:
-        return 0
-
-
-def ssr_times(nid, tok):
-    url = ("https://www.xiaohongshu.com/discovery/item/%s?xsec_token=%s&xsec_source=app_share"
-           % (nid, urllib.parse.quote(tok or "", safe="")))
-    for attempt in range(4):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA_M, "Accept": "text/html"})
-            with urllib.request.urlopen(req, timeout=25) as r:
-                body = r.read().decode("utf-8", "replace")
-            upd = re.findall(r'"lastUpdateTime"\s*:\s*(\d+)', body)
-            tm = re.findall(r'"time"\s*:\s*(\d{13})', body)
-            if upd or tm:
-                pub = int(tm[0]) if tm else 0
-                edit = int(upd[0]) if upd else 0
-                return pub, edit
-        except Exception:
-            pass
-        time.sleep(1.5 + attempt * 1.5)
-    return None, None
-
-
 def safe(s, n=40):
     s = re.sub(r'[\u0000-\u001f\\/:*?"<>|]', "_", s or "")
     return re.sub(r"\s+", " ", s).strip().strip(".")[:n] or "untitled"
+
+
+def fingerprint(note):
+    """标题 + 正文 + 图片列表（去掉会过期的查询参数）。"""
+    h = hashlib.sha1()
+    h.update((note.get("title") or "").encode())
+    h.update(b"\x00")
+    h.update((note.get("desc") or "").encode())
+    h.update(b"\x00")
+    for im in note.get("imageList") or []:
+        u = (im.get("urlDefault") or im.get("urlPre") or "").split("?")[0]
+        h.update(u.encode())
+        h.update(b"|")
+    return h.hexdigest()
 
 
 def fetch_img(url, referer):
@@ -123,38 +115,33 @@ def extract_tags(desc):
     return out
 
 
-def folder_index():
+def find_folder(nid):
+    if not os.path.isdir(BASE):
+        return ""
+    for f in os.listdir(BASE):
+        p = os.path.join(BASE, f, "数据", "数据.json")
+        if os.path.isfile(p):
+            try:
+                if json.load(open(p, encoding="utf-8")).get("笔记ID") == nid:
+                    return f
+            except Exception:
+                pass
+    return ""
+
+
+def next_index():
     nums = [int(m.group(1)) for f in (os.listdir(BASE) if os.path.isdir(BASE) else [])
             if (m := re.match(r"(\d+)_", f))]
     return (max(nums) + 1) if nums else 1
 
 
-def export_note(nid, tok, title, pub, edit, pinned, idx, folder_hint=""):
-    folder = folder_hint or None
-    if not folder:
-        for f in os.listdir(BASE):
-            p = os.path.join(BASE, f, "数据", "数据.json")
-            if os.path.isfile(p):
-                try:
-                    if json.load(open(p, encoding="utf-8")).get("笔记ID") == nid:
-                        folder = f
-                        break
-                except Exception:
-                    pass
-    # 先取详情，成功后才落盘，避免失败时留下空目录
+def export_note(nid, tok, title, pinned, idx, folder_hint=""):
+    """抓完整内容并落盘，返回 (folder, ok)。"""
     txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
                                         "load_all_comments": True, "limit": 100})
     if err:
-        log("  detail error %s" % txt[:120])
-        return folder or "", False
-
-    action = "update"
-    if not folder:
-        folder = "%02d_%s" % (idx, safe(title))
-        action = "new"
-    ndir = os.path.join(BASE, folder)
-    for sub in ("图片", "文字", "评论", "数据"):
-        os.makedirs(os.path.join(ndir, sub), exist_ok=True)
+        log("  detail error: %s" % txt[:120])
+        return folder_hint, False
     obj = json.loads(txt)
     note = obj["data"]["note"]
     com = obj["data"]["comments"]
@@ -162,19 +149,28 @@ def export_note(nid, tok, title, pub, edit, pinned, idx, folder_hint=""):
     tags = extract_tags(desc)
     ii = note.get("interactInfo", {})
     imgs = note.get("imageList") or []
+
+    folder = folder_hint or find_folder(nid)
+    action = "update"
+    if not folder:
+        folder = "%02d_%s" % (idx, safe(title))
+        action = "new"
+    ndir = os.path.join(BASE, folder)
+    for sub in ("图片", "文字", "评论", "数据"):
+        os.makedirs(os.path.join(ndir, sub), exist_ok=True)
+
     url = "https://www.xiaohongshu.com/explore/%s?xsec_token=%s" % (nid, tok)
-    edited = edit if (pub and edit and edit > pub) else 0
     data = {
         "笔记ID": nid, "标题": title, "链接": url, "类型": note.get("type"),
-        "发布时间": fmt(pub), "最近编辑": fmt(edited), "内容保存时间": fmt(edit),
+        "发布时间": fmt(note.get("time")), "最近编辑": "", "内容保存时间": "",
         "置顶": bool(pinned),
         "IP属地": note.get("ipLocation"),
         "点赞数": ii.get("likedCount"), "收藏数": ii.get("collectedCount"),
         "评论总数": ii.get("commentCount"), "分享数": ii.get("sharedCount"),
         "图片数": len(imgs), "标签": tags,
         "作者": (note.get("user") or {}).get("nickname"),
+        "内容指纹": fingerprint(note),
         "抓取时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
-        "最近更新时间": max(pub or 0, edit or 0),
     }
     json.dump(data, open(os.path.join(ndir, "数据", "数据.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
@@ -182,15 +178,16 @@ def export_note(nid, tok, title, pub, edit, pinned, idx, folder_hint=""):
     open(os.path.join(ndir, "文字", "标题.txt"), "w", encoding="utf-8").write(title)
     open(os.path.join(ndir, "文字", "正文.txt"), "w", encoding="utf-8").write(desc)
     open(os.path.join(ndir, "文字", "标签.txt"), "w", encoding="utf-8").write("\n".join(tags))
-    md = ("# %s\n\n- 链接：%s\n- 发布：%s\n- 最近编辑：%s\n- 点赞 %s / 收藏 %s / 评论 %s / 分享 %s\n\n## 正文\n\n%s\n\n## 标签\n\n%s\n"
-          % (title, url, data["发布时间"], data["最近编辑"], ii.get("likedCount"),
-             ii.get("collectedCount"), ii.get("commentCount"), ii.get("sharedCount"),
-             desc, " ".join("#" + x for x in tags)))
+    md = ("# %s\n\n- 链接：%s\n- 发布：%s\n- 点赞 %s / 收藏 %s / 评论 %s / 分享 %s\n\n## 正文\n\n%s\n\n## 标签\n\n%s\n"
+          % (title, url, data["发布时间"], ii.get("likedCount"), ii.get("collectedCount"),
+             ii.get("commentCount"), ii.get("sharedCount"), desc,
+             " ".join("#" + x for x in tags)))
     open(os.path.join(ndir, "文字", "笔记全文.md"), "w", encoding="utf-8").write(md)
 
     imgdir = os.path.join(ndir, "图片")
     for old in os.listdir(imgdir):
         os.remove(os.path.join(imgdir, old))
+    okimg = 0
     for n, im in enumerate(imgs, 1):
         u = im.get("urlDefault") or im.get("urlPre")
         if not u:
@@ -198,8 +195,9 @@ def export_note(nid, tok, title, pub, edit, pinned, idx, folder_hint=""):
         try:
             blob, ext = fetch_img(u, url)
             open(os.path.join(imgdir, "%02d%s" % (n, ext)), "wb").write(blob)
+            okimg += 1
         except Exception as e:
-            log("  img %d fail %s" % (n, str(e)[:50]))
+            log("  img %d fail: %s" % (n, str(e)[:50]))
 
     clist = (com or {}).get("list") or []
     clist.sort(key=lambda c: int(c.get("likeCount") or 0), reverse=True)
@@ -221,13 +219,13 @@ def export_note(nid, tok, title, pub, edit, pinned, idx, folder_hint=""):
         for s in c["子评论"]:
             lines.append("   - %s: %s" % (s["用户"], s["内容"]))
     open(os.path.join(ndir, "评论", "评论_top50.md"), "w", encoding="utf-8").write("\n".join(lines))
-    log("  %s %s imgs=%d comments=%d likes=%s" % (action, folder[:24], len(imgs), len(slim), ii.get("likedCount")))
+
+    log("  %s %s imgs=%d comments=%d" % (action, folder[:26], okimg, len(slim)))
     return folder, True
 
 
 def main():
     os.makedirs(BASE, exist_ok=True)
-    # 清理历史失败留下的空目录
     for f in list(os.listdir(BASE)):
         p = os.path.join(BASE, f)
         if os.path.isdir(p) and not os.listdir(p):
@@ -236,103 +234,109 @@ def main():
                 log("removed empty dir: %s" % f)
             except OSError:
                 pass
+
+    manifest = {}
+    if os.path.isfile(MANIFEST):
+        try:
+            manifest = json.load(open(MANIFEST, encoding="utf-8")).get("笔记", {})
+        except Exception:
+            manifest = {}
+
     call("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
                         "clientInfo": {"name": "dsh", "version": "1.0"}})
     call("notifications/initialized", None, notify=True)
 
-    manifest = {}
-    if os.path.isfile(MANIFEST):
-        manifest = json.load(open(MANIFEST, encoding="utf-8")).get("笔记", {})
-
-    # note list + tokens
+    # 笔记列表（标题 + token）
     notes = []
-    if os.path.isfile("/tmp/note_times.json") and not manifest:
-        seed = json.load(open("/tmp/note_times.json", encoding="utf-8"))
-        for r in seed:
-            notes.append({"id": r["id"], "token": r.get("token", ""), "title": r.get("title", ""),
-                          "pinned": r.get("pinned", False)})
-        log("seeded from note_times.json: %d" % len(notes))
-    else:
-        tok = None
-        for v in manifest.values():
-            tok = v.get("token")
-            if tok:
-                break
-        txt, err = tool("user_profile", {"user_id": UID, "xsec_token": tok})
-        if not err:
-            try:
-                prof = json.loads(txt)
-                for i, f in enumerate(prof.get("feeds", [])):
-                    notes.append({"id": f["id"], "token": f.get("xsecToken", ""),
-                                  "title": f.get("noteCard", {}).get("displayTitle", ""),
-                                  "pinned": i == 0})
-                log("profile listed: %d" % len(notes))
-            except Exception as e:
-                log("profile parse fail: %s" % e)
+    tok_any = next((v.get("token") for v in manifest.values() if v.get("token")), "")
+    txt, err = tool("user_profile", {"user_id": UID, "xsec_token": tok_any})
+    if not err:
+        try:
+            prof = json.loads(txt)
+            for i, f in enumerate(prof.get("feeds", [])):
+                notes.append({"id": f["id"], "token": f.get("xsecToken", ""),
+                              "title": (f.get("noteCard") or {}).get("displayTitle", ""),
+                              "pinned": i == 0})
+        except Exception as e:
+            log("profile parse fail: %s" % e)
     if not notes:
         notes = [{"id": k, "token": v.get("token", ""), "title": v.get("title", ""),
                   "pinned": v.get("pinned", False)} for k, v in manifest.items()]
-        log("fallback to manifest list: %d" % len(notes))
+    log("notes listed: %d" % len(notes))
 
-    idx = folder_index()
+    idx = next_index()
     changed = []
     for i, n in enumerate(notes, 1):
-        pub, edit = ssr_times(n["id"], n["token"])
-        key = max(pub or 0, edit or 0)
-        old = manifest.get(n["id"], {})
-        prev = old.get("maxTime") or 0
-        is_new = not old
-        rec = {"title": n["title"], "token": n["token"], "pinned": n["pinned"],
-               "publishTime": fmt(pub) if pub else old.get("publishTime", ""),
-               "lastUpdateTime": fmt(edit) if (pub and edit and edit > pub)
-                                 else (fmt(edit) if (not pub and edit) else ""),
-               "maxTime": key or prev,
-               "folder": old.get("folder", "")}
-        manifest[n["id"]] = rec
-        if is_new or (key and key != prev):
-            changed.append((n, rec, is_new, key, prev))
-        time.sleep(1.2)
+        light, err = tool("get_feed_detail", {"feed_id": n["id"], "xsec_token": n["token"],
+                                              "load_all_comments": False})
+        if err:
+            log("  [%d/%d] light fail %s: %s" % (i, len(notes), n["title"][:14], light[:60]))
+            time.sleep(1.0)
+            continue
+        try:
+            note = json.loads(light)["data"]["note"]
+        except Exception:
+            log("  [%d/%d] parse fail %s" % (i, len(notes), n["title"][:14]))
+            continue
+        fp = fingerprint(note)
+        rec = manifest.get(n["id"], {})
+        folder = rec.get("folder") or find_folder(n["id"])
+        need = (fp != rec.get("内容指纹")) or (not folder)
+        if need:
+            changed.append((n, fp, folder))
+            log("  [%d/%d] CHANGED %s" % (i, len(notes), n["title"][:20]))
+        if i % 10 == 0:
+            log("  ... %d/%d" % (i, len(notes)))
+        time.sleep(0.8)
 
     log("CHANGED: %d / %d" % (len(changed), len(notes)))
 
-    # 待处理队列 = 时间推进的笔记（含新笔记）
-    queue = []
-    queued = set()
-    for n, rec, is_new, key, prev in changed:
-        log("  %s %s  %s -> %s" % ("NEW" if is_new else "UPD", n["title"][:24],
-                                   fmt(prev) if prev else "-", fmt(key)))
-        queue.append((n["id"], n["token"], n["title"], rec))
-        queued.add(n["id"])
+    for n, fp, folder in changed:
+        new_folder, ok = export_note(n["id"], n["token"], n["title"], n["pinned"], idx, folder)
+        if not ok:
+            continue
+        try:
+            idx = max(idx, int(new_folder.split("_", 1)[0]) + 1)
+        except Exception:
+            pass
+        meta = json.load(open(os.path.join(BASE, new_folder, "数据", "数据.json"), encoding="utf-8"))
+        manifest[n["id"]] = {
+            "title": n["title"], "token": n["token"], "pinned": n["pinned"],
+            "folder": new_folder, "内容指纹": fp,
+            "publishTime": meta.get("发布时间", ""),
+            "lastUpdateTime": "", "maxTime": 0,
+        }
 
-    # 队列里只放时间推进的笔记；缺目录但没变化的笔记不动
+    # 统一重排索引：按内容指纹更新时间（抓取时间）倒序
+    rows = []
+    for nid, rec in manifest.items():
+        folder = rec.get("folder") or ""
+        if not folder:
+            continue
+        p = os.path.join(BASE, folder, "数据", "数据.json")
+        if not os.path.isfile(p):
+            continue
+        meta = json.load(open(p, encoding="utf-8"))
+        rec["title"] = meta.get("标题", rec.get("title", ""))
+        rec["publishTime"] = meta.get("发布时间", "")
+        rec["爬取时间"] = meta.get("抓取时间", "")
+        rows.append((rec.get("爬取时间", ""), nid, rec))
+    rows.sort(reverse=True)
 
-    for nid, tok, title, rec in queue:
-        folder, ok = export_note(nid, tok, title, ts_ms(rec.get("publishTime")),
-                                 ts_ms(rec.get("lastUpdateTime")),
-                                 rec.get("pinned", False), idx, rec.get("folder", ""))
-        if ok:
-            rec["folder"] = folder
-            try:
-                idx = max(idx, int(folder.split("_", 1)[0]) + 1)
-            except Exception:
-                pass
-
-    # 全量索引：所有已抓取的笔记，按最近更新时间排序
-    ranked = sorted(manifest.items(), key=lambda kv: kv[1].get("maxTime") or 0, reverse=True)
     tracked = [{"folder": rec["folder"], "rank": i, "id": nid, "title": rec.get("title", ""),
                 "pinned": rec.get("pinned", False),
                 "publishTime": rec.get("publishTime", ""),
-                "lastUpdateTime": rec.get("lastUpdateTime", "")}
-               for i, (nid, rec) in enumerate(ranked, 1) if rec.get("folder")]
+                "lastUpdateTime": ""}
+               for i, (_, nid, rec) in enumerate(rows, 1)]
 
     json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
-               "说明": "以 max(发布时间, 编辑时间) 作为最近更新时间，仅更新时间变化的笔记内容",
+               "说明": "内容指纹 = 标题 + 正文 + 图片列表；指纹变化即重新抓取",
                "笔记": manifest},
               open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
-               "排序": "最近更新", "笔记": tracked},
+               "排序": "最近抓取", "笔记": tracked},
               open(TRACKED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    log("DONE tracked=%d total=%d changed=%d" % (len(tracked), len(manifest), len(changed)))
+    log("DONE notes=%d folders=%d changed=%d" % (len(notes), len(tracked), len(changed)))
 
 
 if __name__ == "__main__":
