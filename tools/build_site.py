@@ -757,21 +757,24 @@ function syncScroll() {
   const panes = Array.from(document.querySelectorAll(".pane"));
   if (panes.length < 2) return;
 
-  let lockUntil = 0;
-  panes.forEach(el => {
-    el.addEventListener("scroll", () => {
-      // 自己是被同步驱动的那一侧：忽略这次事件，避免回声
-      if (el.__syncing) { el.__syncing = false; return; }
-      if (Date.now() < lockUntil) return;
-      lockUntil = Date.now() + 80;
+  // 谁是用户正在操作的那一侧，就由谁驱动另一侧；
+  // 程序设置 scrollTop 产生的 scroll 事件因为"不是 leader"会被直接忽略，不会回声。
+  let leader = null;
 
+  panes.forEach(el => {
+    const takeLead = () => { leader = el; };
+    el.addEventListener("wheel", takeLead, { passive: true });
+    el.addEventListener("touchstart", takeLead, { passive: true });
+    el.addEventListener("pointerdown", takeLead);
+    el.addEventListener("mouseenter", takeLead);
+
+    el.addEventListener("scroll", () => {
+      if (leader !== el) return;
       const maxSelf = Math.max(1, el.scrollHeight - el.clientHeight);
       const ratio = Math.min(1, Math.max(0, el.scrollTop / maxSelf));
-
       panes.forEach(other => {
         if (other === el) return;
         const maxOther = Math.max(1, other.scrollHeight - other.clientHeight);
-        other.__syncing = true;
         other.scrollTop = ratio * maxOther;
       });
     }, { passive: true });
