@@ -146,7 +146,7 @@ def next_index():
 
 def old_snapshot(ndir):
     """读出上一版内容，用于生成变更说明。"""
-    out = {"title": "", "desc": "", "tags": [], "imgs": []}
+    out = {"title": "", "desc": "", "tags": [], "imgs": [], "change": ""}
     if not os.path.isdir(ndir):
         return out
     p = os.path.join(ndir, "数据", "数据.json")
@@ -154,6 +154,7 @@ def old_snapshot(ndir):
         try:
             m = json.load(open(p, encoding="utf-8"))
             out["title"] = m.get("标题", "")
+            out["change"] = m.get("变更时间", "")
         except Exception:
             pass
     p = os.path.join(ndir, "文字", "正文.txt")
@@ -198,10 +199,28 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     for sub in ("图片", "文字", "评论", "数据"):
         os.makedirs(os.path.join(ndir, sub), exist_ok=True)
 
+    new_ids = [img_id(im.get("urlDefault") or im.get("urlPre") or "") for im in imgs]
+    if action == "new" or not prev["title"]:
+        changes = ["新增笔记"]
+        change_time = ""
+    else:
+        changes = []
+        if prev["title"] != title:
+            changes.append("标题")
+        if prev["desc"] != desc:
+            changes.append("正文")
+        if prev["tags"] != tags:
+            changes.append("标签")
+        if prev["imgs"] != new_ids:
+            changes.append("图片")
+        change_time = (datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")
+                       if changes else (prev.get("change") or ""))
+
     url = "https://www.xiaohongshu.com/explore/%s?xsec_token=%s" % (nid, tok)
     data = {
         "笔记ID": nid, "标题": title, "链接": url, "类型": note.get("type"),
         "发布时间": fmt(note.get("time")), "最近编辑": "", "内容保存时间": "",
+        "变更时间": change_time,
         "置顶": bool(pinned),
         "IP属地": note.get("ipLocation"),
         "点赞数": ii.get("likedCount"), "收藏数": ii.get("collectedCount"),
@@ -260,21 +279,6 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     open(os.path.join(ndir, "评论", "评论_top50.md"), "w", encoding="utf-8").write("\n".join(lines))
 
     new_ids = [img_id(im.get("urlDefault") or im.get("urlPre") or "") for im in imgs]
-    if action == "new" or not prev["title"]:
-        changes = ["新增笔记"]
-    else:
-        changes = []
-        if prev["title"] != title:
-            changes.append("标题")
-        if prev["desc"] != desc:
-            changes.append("正文")
-        if prev["tags"] != tags:
-            changes.append("标签")
-        if prev["imgs"] != new_ids:
-            changes.append("图片")
-        if not changes:
-            changes.append("内容")
-
     log("  %s %s imgs=%d comments=%d changes=%s" % (action, folder[:26], okimg, len(slim), ",".join(changes)))
     return folder, True, changes
 

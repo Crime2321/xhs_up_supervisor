@@ -86,6 +86,7 @@ def build_note(ndir, folder, extra):
         "noteId": meta.get("笔记ID", ""), "url": meta.get("链接", ""),
         "publishTime": meta.get("发布时间", extra.get("publishTime", "")),
         "lastUpdate": meta.get("最近编辑", extra.get("lastUpdateTime", "")),
+        "changeTime": meta.get("变更时间", ""),
         "pinned": bool(meta.get("置顶", False)),
         "ip": meta.get("IP属地", ""), "likes": meta.get("点赞数", ""),
         "collects": meta.get("收藏数", ""), "commentCount": meta.get("评论总数", ""),
@@ -218,6 +219,7 @@ for c in commits:
             "commentCount": meta.get("评论总数", ""), "shares": meta.get("分享数", ""),
             "publishTime": meta.get("发布时间", note["publishTime"]),
             "lastUpdate": meta.get("最近编辑", note["lastUpdate"]),
+            "changeTime": meta.get("变更时间", ""),
             "ip": meta.get("IP属地", note["ip"]), "author": meta.get("作者", note["author"]),
             "crawlTime": meta.get("抓取时间", ""),
         }
@@ -503,10 +505,9 @@ const state = { blogger: "__all__", noteIdx: 0, sort: "update", filter: { start:
 const visibleNotes = () => {
   const list = D.notes.filter(n => state.blogger === "__all__" || n.blogger === state.blogger);
   const key = (n) => {
-    const pub = n.publishTime || "";
-    if (state.sort === "publish") return pub;
-    const upd = n.lastUpdate || "";
-    return upd > pub ? upd : pub;
+    if (state.sort === "publish") return n.publishTime || "";
+    // 更新排序：变更时间 > 编辑时间 > 发布时间
+    return [n.changeTime || "", n.lastUpdate || "", n.publishTime || ""].sort().pop();
   };
   return list.slice().sort((a, b) => String(key(b)).localeCompare(String(key(a))));
 };
@@ -641,23 +642,25 @@ function renderBCard() {
 }
 /* ---------- 未读标记 ---------- */
 const SEEN_KEY = "xhs_seen_v1";
+const changeKey = (n) => n.changeTime || n.lastUpdate || "";
 let seen = (() => {
   try { return JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { return null; }
 })();
 if (!seen || !seen.notes) {
   seen = { notes: {} };
-  D.notes.forEach(n => { seen.notes[n.blogger + "/" + n.folder] = { u: n.lastUpdate || "" }; });
+  D.notes.forEach(n => { seen.notes[n.blogger + "/" + n.folder] = { u: changeKey(n) }; });
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
 }
 function markSeen(n) {
   if (!n) return;
-  seen.notes[n.blogger + "/" + n.folder] = { u: n.lastUpdate || "" };
+  seen.notes[n.blogger + "/" + n.folder] = { u: changeKey(n) };
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
 }
 function unseenBadge(n) {
   const rec = seen.notes[n.blogger + "/" + n.folder];
   if (!rec) return '<span class="mark new">New</span>';
-  if ((n.lastUpdate || "") && n.lastUpdate !== rec.u) return '<span class="mark bang">!</span>';
+  const cur = changeKey(n);
+  if (cur && cur !== rec.u) return '<span class="mark bang">!</span>';
   return "";
 }
 
@@ -667,7 +670,7 @@ function renderList() {
   if (state.noteIdx >= list.length) state.noteIdx = 0;
   $("#nlist").innerHTML = list.map((n, i) => `
     <div class="note-item ${i === state.noteIdx ? "active" : ""}" data-i="${i}">
-      <div class="ni-times">发布 ${esc(day(n.publishTime))}${n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : ""}</div>
+      <div class="ni-times">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 更新 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
       <div class="ni-title">${n.pinned ? '<span class="pin">置顶</span>' : ""}${unseenBadge(n)}${esc(n.title)}</div>
       <div class="ni-meta"><span class="h">♥ ${fmt(n.likes)}</span><span>💬 ${fmt(n.commentCount)}</span></div>
     </div>`).join("");
@@ -772,7 +775,7 @@ function paneHTML(side, hash, n) {
       <div class="p-stats">
         ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}${stat("shares", "分享")}
       </div>
-      <div class="p-meta"><span>发布 ${esc(day(cur.publishTime))}</span>${cur.lastUpdate ? `<span>编辑 ${esc(day(cur.lastUpdate))}</span>` : ""}</div>
+      <div class="p-meta"><span>发布 ${esc(day(cur.publishTime))}</span>${cur.changeTime ? `<span>更新 ${esc(day(cur.changeTime))}</span>` : (cur.lastUpdate ? `<span>编辑 ${esc(day(cur.lastUpdate))}</span>` : "")}</div>
       <div class="p-cm-title">评论 ${R.length} 条</div>
       ${cm || '<div class="p-empty">无评论</div>'}
       <div class="p-meta" style="margin-top:14px">抓取于 ${esc(cur.crawlTime || "—")}</div>
@@ -1008,7 +1011,8 @@ function inRange(d) {
 }
 function commitTime(c, n) {
   const s = snapOf(c.hash, n) || {};
-  return s.lastUpdate || s.publishTime || c.date || "";
+  // 优先用内容变更时间，其次用该版本被捕获的时间，最后才退回发布时间
+  return s.changeTime || s.lastUpdate || c.date || s.publishTime || "";
 }
 
 function renderTimeline() {
