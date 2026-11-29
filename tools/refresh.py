@@ -177,7 +177,7 @@ def old_snapshot(ndir):
 def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     """抓完整内容并落盘，返回 (folder, ok, changes)。"""
     txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
-                                        "load_all_comments": True, "limit": 100})
+                                        "load_all_comments": False})
     if err:
         log("  detail error: %s" % txt[:120])
         return folder_hint, False, []
@@ -257,29 +257,10 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
         except Exception as e:
             log("  img %d fail: %s" % (n, str(e)[:50]))
 
-    clist = (com or {}).get("list") or []
-    clist.sort(key=lambda c: int(c.get("likeCount") or 0), reverse=True)
-    slim = [{
-        "评论ID": c.get("id"), "用户": (c.get("userInfo") or {}).get("nickname"),
-        "用户ID": (c.get("userInfo") or {}).get("userId"),
-        "内容": c.get("content"), "点赞数": c.get("likeCount"),
-        "时间": fmt(c.get("createTime")), "IP属地": c.get("ipLocation"),
-        "子评论数": c.get("subCommentCount"),
-        "子评论": [{"用户": (s.get("userInfo") or {}).get("nickname"),
-                    "内容": s.get("content"), "点赞数": s.get("likeCount")}
-                   for s in (c.get("subComments") or [])[:5]],
-    } for c in clist[:50]]
-    json.dump(slim, open(os.path.join(ndir, "评论", "评论_top50.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=2)
-    lines = ["# 评论（按点赞排序，共 %d 条，原始 %d 条）\n" % (len(slim), len(clist))]
-    for i2, c in enumerate(slim, 1):
-        lines.append("%d. **%s**（赞 %s，%s）: %s" % (i2, c["用户"], c["点赞数"], c["时间"], c["内容"]))
-        for s in c["子评论"]:
-            lines.append("   - %s: %s" % (s["用户"], s["内容"]))
-    open(os.path.join(ndir, "评论", "评论_top50.md"), "w", encoding="utf-8").write("\n".join(lines))
+    # 评论不再抓取与落盘（调用时 load_all_comments=False）
 
     new_ids = [img_id(im.get("urlDefault") or im.get("urlPre") or "") for im in imgs]
-    log("  %s %s imgs=%d comments=%d changes=%s" % (action, folder[:26], okimg, len(slim), ",".join(changes)))
+    log("  %s %s imgs=%d changes=%s" % (action, folder[:26], okimg, ",".join(changes)))
     return folder, True, changes
 
 

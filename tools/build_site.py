@@ -71,7 +71,6 @@ def parse_info(md):
 
 def build_note(ndir, folder, extra):
     meta = json.loads(read(os.path.join(ndir, "数据", "数据.json"), "{}") or "{}")
-    comments = json.loads(read(os.path.join(ndir, "评论", "评论_top50.json"), "[]") or "[]")
     tags = [t.strip() for t in read(os.path.join(ndir, "文字", "标签.txt")).splitlines() if t.strip()]
     imgs = []
     imgdir = os.path.join(ndir, "图片")
@@ -93,7 +92,7 @@ def build_note(ndir, folder, extra):
         "shares": meta.get("分享数", ""), "tags": tags,
         "author": meta.get("作者", ""), "crawlTime": meta.get("抓取时间", ""),
         "content": read(os.path.join(ndir, "文字", "正文.txt")),
-        "images": imgs, "comments": comments,
+        "images": imgs,
     }
 
 
@@ -200,10 +199,6 @@ for c in commits:
             meta = json.loads(show("数据/数据.json").decode("utf-8")) if "数据/数据.json" in files else {}
         except Exception:
             meta = {}
-        try:
-            comments = json.loads(show("评论/评论_top50.json").decode("utf-8")) if "评论/评论_top50.json" in files else []
-        except Exception:
-            comments = []
         tags = [t.strip() for t in show("文字/标签.txt").decode("utf-8", "replace").splitlines() if t.strip()]
         content = show("文字/正文.txt").decode("utf-8", "replace")
         imgs = []
@@ -214,7 +209,7 @@ for c in commits:
                     imgs.append(pool_bytes(blob, path))
         snap[key] = {
             "title": meta.get("标题") or note["title"], "content": content, "tags": tags,
-            "images": imgs, "comments": comments,
+            "images": imgs,
             "likes": meta.get("点赞数", ""), "collects": meta.get("收藏数", ""),
             "commentCount": meta.get("评论总数", ""), "shares": meta.get("分享数", ""),
             "publishTime": meta.get("发布时间", note["publishTime"]),
@@ -303,7 +298,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .pin{font-size:9px;background:#ffe9ec;color:#e01a37;border-radius:4px;padding:0 4px;margin-right:4px}
 .mark{font-size:9px;font-weight:700;border-radius:4px;padding:0 4px;margin-right:4px;display:inline-block;vertical-align:1px}
 .mark.new{background:#e6efff;color:#1a5fd0}
-.mark.bang{background:#ffe9ec;color:#e01a37;padding:0 5px}
+.mark.bang{background:#ffd400;color:#4a3600;padding:0 6px;font-size:10px;
+ box-shadow:0 0 0 1px rgba(214,164,0,.45),0 2px 6px rgba(214,164,0,.35)}
 
 .main{background:#f2f2f5;padding:16px;overflow:hidden}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:100%}
@@ -606,19 +602,6 @@ function diffSummary(base, cur) {
   const names = { likes: "点赞", collects: "收藏", commentCount: "评论数", shares: "分享" };
   for (const k in names) if (String(base[k]) !== String(cur[k])) parts.push(names[k]);
   if (JSON.stringify(base.images || []) !== JSON.stringify(cur.images || [])) parts.push("图片");
-  const l = new Set((base.comments || []).map(c => c["评论ID"]));
-  const r = new Set((cur.comments || []).map(c => c["评论ID"]));
-  let cm = 0;
-  for (const id of r) if (!l.has(id)) cm++;
-  for (const id of l) if (!r.has(id)) cm++;
-  if (cm) parts.push("评论");
-  let sub = 0;
-  const lm = new Map((base.comments || []).map(c => [c["评论ID"], c]));
-  for (const c of cur.comments || []) {
-    const o = lm.get(c["评论ID"]);
-    if (o && JSON.stringify(o["子评论"] || []) !== JSON.stringify(c["子评论"] || [])) sub++;
-  }
-  if (sub) parts.push("子评论");
   return { count: parts.length, parts };
 }
 
@@ -776,8 +759,6 @@ function paneHTML(side, hash, n) {
         ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}${stat("shares", "分享")}
       </div>
       <div class="p-meta"><span>发布 ${esc(day(cur.publishTime))}</span>${cur.changeTime ? `<span>更新 ${esc(day(cur.changeTime))}</span>` : (cur.lastUpdate ? `<span>编辑 ${esc(day(cur.lastUpdate))}</span>` : "")}</div>
-      <div class="p-cm-title">评论 ${R.length} 条</div>
-      ${cm || '<div class="p-empty">无评论</div>'}
       <div class="p-meta" style="margin-top:14px">抓取于 ${esc(cur.crawlTime || "—")}</div>
     </div>`;
 }
