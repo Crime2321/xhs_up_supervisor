@@ -1,0 +1,954 @@
+#!/usr/bin/env python3
+"""Build the site: side-by-side commit comparison with GitHub-style diff highlighting."""
+import base64
+import hashlib
+import json
+import os
+import re
+import subprocess
+
+ROOT = "/home/ubuntu/xhs_up_supervisor"
+DATA_ROOT = os.path.join(ROOT, "data")
+OUT = os.path.join(ROOT, "site", "index.html")
+POOL = {}
+
+
+def read(path, default=""):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except Exception:
+        return default
+
+
+def mime_of(path):
+    ext = os.path.splitext(path)[1].lower().lstrip(".")
+    return {"webp": "image/webp", "png": "image/png",
+            "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(ext, "image/jpeg")
+
+
+def pool_bytes(blob, path):
+    key = hashlib.sha1(blob).hexdigest()[:16]
+    if key not in POOL:
+        POOL[key] = "data:%s;base64,%s" % (mime_of(path), base64.b64encode(blob).decode())
+    return key
+
+
+def git(*args, binary=False):
+    r = subprocess.run(["git", "-C", ROOT, "-c", "core.quotePath=false"] + list(args),
+                       capture_output=True)
+    if binary:
+        return r.stdout if r.returncode == 0 else b""
+    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+
+
+def parse_info(md):
+    info = {"name": "", "redId": "", "userId": "", "ip": "", "desc": "",
+            "follows": "", "fans": "", "likes": "", "url": "", "avatar": ""}
+    for line in md.splitlines():
+        line = line.strip()
+        if not line.startswith("- ") or "：" not in line:
+            continue
+        k, v = line[2:].split("：", 1)
+        m = {"小红书号": "redId", "用户ID": "userId", "地区": "ip", "简介": "desc",
+             "关注": "follows", "粉丝": "fans", "获赞与收藏": "likes", "主页": "url"}
+        if k.strip() in m:
+            info[m[k.strip()]] = v.strip()
+    return info
+
+
+def build_note(ndir, folder, extra):
+    meta = json.loads(read(os.path.join(ndir, "数据", "数据.json"), "{}") or "{}")
+    comments = json.loads(read(os.path.join(ndir, "评论", "评论_top50.json"), "[]") or "[]")
+    tags = [t.strip() for t in read(os.path.join(ndir, "文字", "标签.txt")).splitlines() if t.strip()]
+    imgs = []
+    imgdir = os.path.join(ndir, "图片")
+    if os.path.isdir(imgdir):
+        for name in sorted(os.listdir(imgdir)):
+            if os.path.splitext(name)[1].lower() in (".webp", ".png", ".jpg", ".jpeg"):
+                with open(os.path.join(imgdir, name), "rb") as fh:
+                    imgs.append(pool_bytes(fh.read(), name))
+    return {
+        "folder": folder, "num": folder.split("_", 1)[0],
+        "title": meta.get("标题") or extra.get("title") or folder.split("_", 1)[-1],
+        "noteId": meta.get("笔记ID", ""), "url": meta.get("链接", ""),
+        "publishTime": meta.get("发布时间", extra.get("publishTime", "")),
+        "lastUpdate": meta.get("最近编辑", extra.get("lastUpdateTime", "")),
+        "pinned": bool(meta.get("置顶", False)),
+        "ip": meta.get("IP属地", ""), "likes": meta.get("点赞数", ""),
+        "collects": meta.get("收藏数", ""), "commentCount": meta.get("评论总数", ""),
+        "shares": meta.get("分享数", ""), "tags": tags,
+        "author": meta.get("作者", ""), "crawlTime": meta.get("抓取时间", ""),
+        "content": read(os.path.join(ndir, "文字", "正文.txt")),
+        "images": imgs, "comments": comments,
+    }
+
+
+def load_notes(bdir):
+    tp = os.path.join(bdir, "追踪清单.json")
+    tracked = []
+    if os.path.isfile(tp):
+        try:
+            tracked = json.load(open(tp, encoding="utf-8")).get("笔记", [])
+        except Exception:
+            tracked = []
+    folders = [t["folder"] for t in tracked] if tracked else \
+        [f for f in sorted(os.listdir(bdir)) if os.path.isdir(os.path.join(bdir, f))]
+    extra = {t["folder"]: t for t in tracked}
+    out = []
+    for folder in folders:
+        nd = os.path.join(bdir, folder)
+        if os.path.isdir(nd):
+            out.append(build_note(nd, folder, extra.get(folder, {})))
+    return out
+
+
+bloggers, notes = [], []
+if os.path.isdir(DATA_ROOT):
+    for bname in sorted(os.listdir(DATA_ROOT)):
+        bdir = os.path.join(DATA_ROOT, bname)
+        if not os.path.isdir(bdir):
+            continue
+        info = parse_info(read(os.path.join(bdir, "博主信息.md")))
+        info["name"] = bname
+        av = os.path.join(ROOT, "site", "avatar.png")
+        if os.path.isfile(av):
+            with open(av, "rb") as fh:
+                info["avatar"] = pool_bytes(fh.read(), "avatar.png")
+        bloggers.append(info)
+        for n in load_notes(bdir):
+            n["blogger"] = bname
+            notes.append(n)
+
+raw = git("log", "--date=iso", "--name-status", "--pretty=format:@@@%H|%ad|%s")
+commits, cur = [], None
+for line in raw.splitlines():
+    if line.startswith("@@@"):
+        if cur:
+            commits.append(cur)
+        p = line[3:].split("|", 2)
+        cur = ({"hash": p[0], "short": p[0][:7], "date": p[1], "msg": p[2], "files": []}
+               if len(p) == 3 else None)
+    elif line.strip() and cur is not None:
+        parts = line.split("\t")
+        if len(parts) >= 2:
+            cur["files"].append({"status": parts[0][:1], "path": parts[1]})
+if cur:
+    commits.append(cur)
+
+
+def split_path(path):
+    parts = path.split("/")
+    if len(parts) >= 4 and parts[0] == "data":
+        return parts[1], parts[2], "/".join(parts[3:])
+    return None, None, None
+
+
+for c in commits:
+    c["day"] = c["date"].split(" ")[0]
+    groups = {}
+    for f in c["files"]:
+        b, folder, sub = split_path(f["path"])
+        if not b:
+            continue
+        g = groups.setdefault(b + "/" + folder,
+                              {"blogger": b, "folder": folder, "files": [], "subs": {}})
+        g["files"].append(f)
+        g["subs"].setdefault(f["status"], {}).setdefault(sub.split("/")[0], 0)
+        g["subs"][f["status"]][sub.split("/")[0]] += 1
+    c["notes"] = [{"blogger": g["blogger"], "folder": g["folder"],
+                   "statuses": {st: {"groups": s, "total": sum(s.values())} for st, s in g["subs"].items()},
+                   "files": [{"status": f["status"], "path": split_path(f["path"])[2]} for f in g["files"]]}
+                  for g in groups.values()]
+commits.sort(key=lambda c: c["date"])
+
+note_by_key = {n["blogger"] + "/" + n["folder"]: n for n in notes}
+snapshots = {}
+for c in commits:
+    h = c["hash"]
+    snap = {}
+    for item in c["notes"]:
+        key = item["blogger"] + "/" + item["folder"]
+        note = note_by_key.get(key)
+        if not note:
+            continue
+        prefix = "data/%s/%s" % (item["blogger"], item["folder"])
+        listing = git("ls-tree", "-r", "--name-only", h, "--", prefix).splitlines()
+        if not listing:
+            continue
+        files = {p[len(prefix) + 1:]: p for p in listing if p.startswith(prefix + "/")}
+
+        def show(rel):
+            return git("show", "%s:%s" % (h, files[rel]), binary=True) if rel in files else b""
+
+        try:
+            meta = json.loads(show("数据/数据.json").decode("utf-8")) if "数据/数据.json" in files else {}
+        except Exception:
+            meta = {}
+        try:
+            comments = json.loads(show("评论/评论_top50.json").decode("utf-8")) if "评论/评论_top50.json" in files else []
+        except Exception:
+            comments = []
+        tags = [t.strip() for t in show("文字/标签.txt").decode("utf-8", "replace").splitlines() if t.strip()]
+        content = show("文字/正文.txt").decode("utf-8", "replace")
+        imgs = []
+        for path in sorted(files):
+            if path.startswith("图片/"):
+                blob = show(path)
+                if blob:
+                    imgs.append(pool_bytes(blob, path))
+        snap[key] = {
+            "title": meta.get("标题") or note["title"], "content": content, "tags": tags,
+            "images": imgs, "comments": comments,
+            "likes": meta.get("点赞数", ""), "collects": meta.get("收藏数", ""),
+            "commentCount": meta.get("评论总数", ""), "shares": meta.get("分享数", ""),
+            "publishTime": meta.get("发布时间", note["publishTime"]),
+            "lastUpdate": meta.get("最近编辑", note["lastUpdate"]),
+            "ip": meta.get("IP属地", note["ip"]), "author": meta.get("作者", note["author"]),
+            "crawlTime": meta.get("抓取时间", ""),
+        }
+    if snap:
+        snapshots[h] = snap
+
+payload = {"bloggers": bloggers, "notes": notes, "commits": commits,
+           "snapshots": snapshots, "pool": POOL}
+
+
+def substantive(a, b):
+    """Only text or images count; counters and comments do not."""
+    if not a or not b:
+        return True
+    if a.get("title") != b.get("title") or a.get("content") != b.get("content"):
+        return True
+    if json.dumps(a.get("tags"), ensure_ascii=False) != json.dumps(b.get("tags"), ensure_ascii=False):
+        return True
+    if json.dumps(a.get("images"), ensure_ascii=False) != json.dumps(b.get("images"), ensure_ascii=False):
+        return True
+    return False
+
+
+visible = {}
+for n in notes:
+    key = n["blogger"] + "/" + n["folder"]
+    ordered = [c for c in commits
+               if any(x["folder"] == n["folder"] and x["blogger"] == n["blogger"] for x in c["notes"])]
+    keep = []
+    prev = None
+    for c in ordered:
+        snap = (snapshots.get(c["hash"]) or {}).get(key)
+        if prev is None or substantive(prev, snap):
+            keep.append(c["hash"])
+        prev = snap if snap else prev
+    visible[key] = keep
+
+payload["visible"] = visible
+
+CSS = r"""
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+ background:#f2f2f5;color:#1d1d1f;font-size:14px;-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:252px minmax(0,1fr) 274px;height:100vh;overflow:hidden}
+.scroll{overflow-y:auto;height:100%}
+.scroll::-webkit-scrollbar{width:7px}
+.scroll::-webkit-scrollbar-thumb{background:#d8d8de;border-radius:7px}
+.note-list,.tl-body,.pinfo,.info{scrollbar-width:none;-ms-overflow-style:none}
+.note-list::-webkit-scrollbar,.tl-body::-webkit-scrollbar,
+.pinfo::-webkit-scrollbar,.info::-webkit-scrollbar{width:0;height:0;display:none}
+.side{background:#fff;border-right:1px solid #ebebef;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.side-top{padding:14px 14px 11px;border-bottom:1px solid #f2f2f5}
+.bcard{display:flex;gap:10px;align-items:center;padding:8px;border-radius:11px;cursor:pointer;margin-bottom:11px}
+.bcard:hover{background:#faf8f9}
+.bav{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:linear-gradient(135deg,#ff8a9b,#ff2442)}
+.binfo{min-width:0;flex:1}
+.bname{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bid{font-size:10.5px;color:#a8a8b2;margin-top:2px}
+.bstats{font-size:10.5px;color:#8a8a96;margin-top:3px;display:flex;gap:9px}
+.bstats b{color:#4a4a55;font-weight:600}
+.side-top select{width:100%;padding:8px 10px;border:1px solid #e8e8ee;border-radius:9px;font-size:12.5px;
+ background:#fafafb;color:#3a3a44;font-family:inherit;cursor:pointer;outline:none}
+.sortbar{display:flex;gap:6px;margin-top:9px}
+.sortbar button{flex:1;border:1px solid #ececf1;background:#fff;border-radius:8px;padding:6px 0;
+ font-size:11.5px;color:#7a7a86;cursor:pointer;font-family:inherit}
+.sortbar button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
+.note-list{padding:10px;overflow-y:auto;flex:1;min-height:0}
+.note-item{padding:10px 11px 9px;border-radius:10px;cursor:pointer;margin-bottom:4px}
+.note-item:hover{background:#f7f7f9}
+.note-item.active{background:#fff0f2;box-shadow:inset 2px 0 0 #ff2442}
+.ni-times{font-size:10px;color:#bcbcc4;margin-bottom:4px}
+.ni-title{font-size:12.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#2b2b33}
+.note-item.active .ni-title{font-weight:600;color:#111}
+.ni-meta{font-size:10.5px;color:#a8a8b2;margin-top:5px;display:flex;gap:9px}
+.ni-meta .h{color:#ff2442}
+.pin{font-size:9px;background:#ffe9ec;color:#e01a37;border-radius:4px;padding:0 4px;margin-right:4px}
+
+.main{background:#f2f2f5;padding:16px;overflow:hidden}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:100%}
+.pane{display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;
+ box-shadow:0 1px 3px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.05);min-width:0}
+.pane.drag{outline:2px dashed #ff2442;outline-offset:-4px}
+.slot{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #f2f2f5;background:#fbfbfc;min-height:44px}
+.slot .side-lbl{font-size:10px;font-weight:700;color:#fff;background:#8a8a96;border-radius:4px;padding:1px 5px;flex:none}
+.slot.left .side-lbl{background:#57606a}
+.slot.right .side-lbl{background:#1f883d}
+.slot .chip{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#fff;border:1px solid #e6e6ec;
+ border-radius:6px;padding:2px 7px;color:#3a3a44}
+.slot .when{font-size:10.5px;color:#a8a8b2}
+.slot-tools{margin-left:auto;display:flex;align-items:center;gap:7px}
+.slot-x{border:0;background:none;color:#b8b8c0;font-size:15px;line-height:1;cursor:pointer;padding:0 2px;font-family:inherit}
+.slot-x:hover{color:#e01a37}
+.diffchip{font-size:10px;background:#f2f4f7;color:#8a8a96;border:1px solid #e8eaee;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.diffchip.has{background:#dafbe1;border-color:#a7e3b8;color:#116329;font-weight:600}
+.slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
+.slot .lnk:hover{color:#e01a37}
+.pmedia{position:relative;height:clamp(460px,65vh,860px);background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.pmedia img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+.pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
+.imgbadge{position:absolute;top:8px;left:8px;background:#1f883d;color:#fff;font-size:10px;padding:2px 7px;border-radius:5px}
+.pmedia .nav{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;
+ background:rgba(0,0,0,.4);color:#fff;cursor:pointer;font-size:15px}
+.pmedia .prev{left:8px}.pmedia .next{right:8px}
+.pmedia .idx{position:absolute;bottom:8px;right:10px;background:rgba(0,0,0,.45);color:#fff;font-size:10px;padding:1px 7px;border-radius:9px}
+.pinfo{flex:1;overflow-y:auto;padding:14px 16px 30px;min-height:0}
+.pinfo::-webkit-scrollbar{width:6px}
+.pinfo::-webkit-scrollbar-thumb{background:#e2e2e8;border-radius:6px}
+.p-author{display:flex;align-items:center;gap:7px;margin-bottom:10px}
+.p-author img{width:26px;height:26px;border-radius:50%;object-fit:cover}
+.p-author .nm{font-size:11.5px;font-weight:600;color:#3a3a44}
+.p-title{font-size:16px;line-height:1.5;font-weight:700;margin:0 0 9px}
+.p-text{font-size:13px;line-height:1.8;white-space:pre-wrap;word-break:break-word;color:#2b2b2f}
+.p-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.p-tag{font-size:11.5px;color:#13386c}
+.p-stats{display:flex;gap:16px;margin:12px 0;padding-top:11px;border-top:1px solid #f2f2f5}
+.p-stat b{font-size:13px;font-weight:650;display:block}
+.p-stat > span{font-size:10px;color:#a8a8b2}
+.p-stat b .up{color:#1a7f37;font-weight:700}
+.p-stat b .down{color:#cf222e;font-weight:700}
+.p-meta{font-size:10.5px;color:#b0b0b8;margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
+.p-cm-title{margin:16px 0 4px;font-size:12px;font-weight:650;color:#3a3a44}
+.p-cm{padding:9px 8px;border-bottom:1px solid #f5f5f8;border-radius:6px}
+.p-cm.added{background:#eaffef;border-left:3px solid #1f883d}
+.p-cm.removed{background:#fff1f0;border-left:3px solid #cf222e}
+.p-cm-name{font-size:10.5px;color:#a8a8b2;margin-bottom:2px}
+.p-cm-name b{color:#5f5f6b;font-size:11px}
+.p-cm-text{font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:#33333a}
+.p-cm-meta{font-size:10px;color:#b0b0b8;margin-top:3px;display:flex;gap:9px}
+.p-cm-sub{font-size:11px;line-height:1.6;color:#55555f;margin-top:3px;padding-left:8px;border-left:2px solid #f0f0f4}
+.p-cm-sub b{color:#13386c}
+mark.add{background:#dafbe1;color:#116329;border-radius:2px;padding:0 1px}
+mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacity:.75}
+.up{color:#1a7f37;font-weight:700}
+.down{color:#cf222e;font-weight:700}
+.p-empty{padding:30px 10px;text-align:center;color:#b0b0b8;font-size:11.5px;line-height:1.8}
+
+.tl{background:#fff;border-left:1px solid #ebebef;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tl-head{padding:16px 14px 12px;border-bottom:1px solid #f2f2f5}
+.tl-h{font-size:13px;font-weight:650;display:flex;align-items:center;gap:6px}
+.tl-h .dot{width:6px;height:6px;border-radius:50%;background:#ff2442}
+.tl-link{display:inline-flex;align-items:center;gap:4px;margin-bottom:10px;font-size:11.5px;color:#8a8a96;
+ text-decoration:none;border:1px solid #ececf1;border-radius:7px;padding:4px 9px;background:#fafafb}
+.tl-link:hover{color:#e01a37;border-color:#ffd0d7;background:#fff7f8}
+.tl-tip{font-size:10.5px;color:#b0b0b8;margin-top:5px;line-height:1.5}
+.fbtn{margin-top:9px;width:100%;display:flex;align-items:center;gap:6px;background:#fafafb;border:1px solid #ececf1;
+ border-radius:8px;padding:7px 9px;font-size:11.5px;color:#5a5a66;cursor:pointer;font-family:inherit}
+.fbtn:hover{background:#f4f4f7}
+.fbtn.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37}
+.fbtn .lbl{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbtn .x{color:#b8b8c0;font-size:13px}
+.tl-body{padding:12px 12px 40px;overflow-y:auto;flex:1;min-height:0}
+.day{font-size:10.5px;color:#a8a8b2;font-weight:600;margin:10px 0 7px;display:flex;align-items:center;gap:7px}
+.day:first-child{margin-top:0}
+.day::after{content:"";flex:1;height:1px;background:#f2f2f5}
+.commit{position:relative;padding-left:15px;margin-bottom:9px}
+.commit::before{content:"";position:absolute;left:2px;top:6px;width:6px;height:6px;border-radius:50%;background:#d0d0d8}
+.commit.on::before{background:#ff2442;box-shadow:0 0 0 3px #ffe6ea}
+.commit::after{content:"";position:absolute;left:4.5px;top:16px;bottom:-6px;width:1px;background:#f2f2f5}
+.commit:last-child::after{display:none}
+.ccard{border:1px solid #eeeef2;border-radius:9px;padding:9px 10px;cursor:grab;background:#fff;transition:.12s}
+.ccard:hover{border-color:#e0e0e8}
+.ccard.in-left{border-color:#57606a;background:#f6f8fa}
+.ccard.in-right{border-color:#1f883d;background:#f2fdf5}
+.cmsg{font-size:12px;line-height:1.5;margin-bottom:5px;color:#33333a}
+.ctime-main{font-size:13px;font-weight:650;color:#1d1d1f;letter-spacing:.1px}
+.ctime-sub{font-size:10.5px;color:#a8a8b2;margin-top:2px}
+.chash{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:#7a7a86;background:#f6f6f9;
+ border:1px solid #eeeef2;border-radius:5px;padding:0 5px}
+.ctime{font-size:10px;color:#b0b0b8;margin-left:5px}
+.csum{margin-top:6px;font-size:10.5px;color:#a8a8b2}
+.badge{font-size:9px;font-weight:700;border-radius:3px;padding:0 3px;margin-right:3px}
+.badge.A{background:#e6f7ec;color:#1a7f45}
+.badge.M{background:#fff4e0;color:#a86500}
+.badge.D{background:#fdeaea;color:#c02b2b}
+.tl-empty{padding:26px 8px;text-align:center;color:#b0b0b8;font-size:11.5px;line-height:1.8}
+
+.calpop{position:fixed;z-index:60;background:#fff;border:1px solid #e6e6ec;border-radius:12px;
+ box-shadow:0 12px 40px rgba(0,0,0,.15);padding:11px;width:258px;display:none}
+.calpop.show{display:block}
+.cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.cal-nav{width:23px;height:23px;border:0;background:#f6f6f9;border-radius:6px;cursor:pointer;color:#5a5a66;font-family:inherit}
+.cal-t{font-size:12px;font-weight:650}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-dow{font-size:9.5px;color:#b8b8c0;text-align:center;padding:2px 0;font-weight:600}
+.cal-day{font-size:11px;text-align:center;padding:5px 0;border-radius:6px;cursor:pointer;color:#3a3a44;position:relative}
+.cal-day:hover{background:#f4f4f8}
+.cal-day.out{color:#dcdce2;cursor:default}
+.cal-day.out:hover{background:transparent}
+.cal-day.rng{background:#fff0f2;border-radius:0}
+.cal-day.edge{background:#ff2442;color:#fff;font-weight:600}
+.cal-day.today::after{content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:#ff2442}
+.cal-day.edge.today::after{background:#fff}
+.cal-act{display:flex;gap:6px;margin-top:9px}
+.cal-act button{flex:1;border-radius:7px;border:1px solid #ececf1;background:#fff;padding:5px;font-size:11px;cursor:pointer;font-family:inherit;color:#4a4a55}
+.cal-act button.p{background:#ff2442;border-color:#ff2442;color:#fff;font-weight:600}
+.cal-hint{font-size:10px;color:#b0b0b8;margin-top:7px;text-align:center}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:90;cursor:zoom-out;padding:20px}
+.lb.show{display:flex}
+.lb img{max-width:100%;max-height:100%;object-fit:contain}
+"""
+
+JS = r"""
+const D = DATA;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => (
+  {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n) => {
+  const s = String(n == null ? "" : n).trim();
+  if (!s) return "—";
+  const v = Number(s.replace(/[^\d]/g, ""));
+  return isFinite(v) ? (v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, "") + "万" : String(v)) : s;
+};
+const day = (s) => (s || "").slice(0, 10) || "—";
+const src = (k) => D.pool[k] || "";
+
+const state = { blogger: "__all__", noteIdx: 0, sort: "update", filter: { start: null, end: null },
+  cal: { y: null, m: null, start: null, end: null }, L: null, R: null, imgL: 0, imgR: 0 };
+
+const visibleNotes = () => {
+  const list = D.notes.filter(n => state.blogger === "__all__" || n.blogger === state.blogger);
+  const k = state.sort === "update" ? "lastUpdate" : "publishTime";
+  return list.slice().sort((a, b) => String(b[k] || "").localeCompare(String(a[k] || "")));
+};
+const currentNote = () => visibleNotes()[state.noteIdx];
+const bloggerOf = (n) => D.bloggers.find(b => b.name === n.blogger) || {};
+const profileUrl = (b) => b.url || (b.userId ? "https://www.xiaohongshu.com/user/profile/" + b.userId : "https://www.xiaohongshu.com");
+
+function noteCommits(n) {
+  if (!n) return [];
+  const key = n.blogger + "/" + n.folder;
+  const allow = (D.visible && D.visible[key]) || null;
+  return D.commits.filter(c =>
+    c.notes.some(x => x.folder === n.folder && x.blogger === n.blogger)
+    && (!allow || allow.indexOf(c.hash) !== -1));
+}
+function snapOf(hash, n) {
+  if (!hash || !n) return null;
+  return (D.snapshots[hash] || {})[n.blogger + "/" + n.folder] || null;
+}
+function resetCommits(n) {
+  const list = noteCommits(n);
+  state.R = list.length ? list[list.length - 1].hash : null;
+  state.L = list.length > 1 ? list[list.length - 2].hash : null;
+  state.imgL = 0; state.imgR = 0;
+}
+
+/* ---------- diff ---------- */
+function diffParts(a, b) {
+  a = a || ""; b = b || "";
+  if (a === b) return { left: [[0, a]], right: [[0, b]] };
+  if (a.length + b.length > 4000) {
+    return { left: [[1, a]], right: [[2, b]] };
+  }
+  const n = a.length, m = b.length;
+  const dp = [];
+  for (let i = 0; i <= n; i++) dp.push(new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const left = [], right = [];
+  let i = 0, j = 0;
+  const push = (arr, t, ch) => {
+    if (arr.length && arr[arr.length - 1][0] === t) arr[arr.length - 1][1] += ch;
+    else arr.push([t, ch]);
+  };
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { push(left, 0, a[i]); push(right, 0, b[j]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { push(left, 1, a[i]); i++; }
+    else { push(right, 2, b[j]); j++; }
+  }
+  while (i < n) push(left, 1, a[i++]);
+  while (j < m) push(right, 2, b[j++]);
+  return { left, right };
+}
+function renderParts(parts, side) {
+  return parts.map(([t, v]) => {
+    const cls = t === 0 ? "" : (side === "right" ? "add" : "del");
+    return cls ? '<mark class="' + cls + '">' + esc(v) + "</mark>" : esc(v);
+  }).join("");
+}
+function numDiff(a, b, side) {
+  const x = String(a == null ? "" : a), y = String(b == null ? "" : b);
+  const val = side === "right" ? y : x;
+  if (x === y) return esc(fmtd(val));
+  const nx = Number(x.replace(/[^\d]/g, "")), ny = Number(y.replace(/[^\d]/g, ""));
+  let cls = side === "right" ? "up" : "down";
+  if (isFinite(nx) && isFinite(ny) && nx !== ny) {
+    cls = ny > nx ? (side === "right" ? "up" : "down") : (side === "right" ? "down" : "up");
+  }
+  return '<span class="' + cls + '">' + esc(fmtd(val)) + "</span>";
+}
+function fmtd(v) {
+  const s = String(v == null ? "" : v).trim();
+  if (!s) return "—";
+  const n = Number(s.replace(/[^\d]/g, ""));
+  return isFinite(n) ? (n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, "") + "万" : String(n)) : s;
+}
+function diffSummary(base, cur) {
+  if (!base || !cur) return { count: 0, parts: [] };
+  const parts = [];
+  if (base.title !== cur.title) parts.push("标题");
+  if (base.content !== cur.content) parts.push("正文");
+  if (JSON.stringify(base.tags || []) !== JSON.stringify(cur.tags || [])) parts.push("标签");
+  const names = { likes: "点赞", collects: "收藏", commentCount: "评论数", shares: "分享" };
+  for (const k in names) if (String(base[k]) !== String(cur[k])) parts.push(names[k]);
+  if (JSON.stringify(base.images || []) !== JSON.stringify(cur.images || [])) parts.push("图片");
+  const l = new Set((base.comments || []).map(c => c["评论ID"]));
+  const r = new Set((cur.comments || []).map(c => c["评论ID"]));
+  let cm = 0;
+  for (const id of r) if (!l.has(id)) cm++;
+  for (const id of l) if (!r.has(id)) cm++;
+  if (cm) parts.push("评论");
+  let sub = 0;
+  const lm = new Map((base.comments || []).map(c => [c["评论ID"], c]));
+  for (const c of cur.comments || []) {
+    const o = lm.get(c["评论ID"]);
+    if (o && JSON.stringify(o["子评论"] || []) !== JSON.stringify(c["子评论"] || [])) sub++;
+  }
+  if (sub) parts.push("子评论");
+  return { count: parts.length, parts };
+}
+
+/* ---------- sidebar ---------- */
+function renderBloggerSelect() {
+  $("#bsel").innerHTML = ['<option value="__all__">全部博主</option>']
+    .concat(D.bloggers.map(b => '<option value="' + esc(b.name) + '">' + esc(b.name) + "</option>")).join("");
+  $("#bsel").value = state.blogger;
+}
+function renderBCard() {
+  const n = currentNote();
+  const b = n ? bloggerOf(n) : (D.bloggers[0] || {});
+  const el = $("#bcard");
+  if (!b.name) { el.innerHTML = ""; return; }
+  el.innerHTML = `${b.avatar ? `<img class="bav" src="${src(b.avatar)}" alt="">` : '<div class="bav"></div>'}
+    <div class="binfo"><div class="bname">${esc(b.name)}</div>
+    <div class="bid">小红书号 ${esc(b.redId || "—")}</div>
+    <div class="bstats"><span>粉丝 <b>${fmt(b.fans)}</b></span><span>获赞 <b>${fmt(b.likes)}</b></span></div></div>`;
+  el.title = "打开小红书主页";
+  el.onclick = () => window.open(profileUrl(b), "_blank", "noopener");
+}
+function renderList() {
+  const list = visibleNotes();
+  if (!list.length) { $("#nlist").innerHTML = '<div class="tl-empty">没有笔记</div>'; return; }
+  if (state.noteIdx >= list.length) state.noteIdx = 0;
+  $("#nlist").innerHTML = list.map((n, i) => `
+    <div class="note-item ${i === state.noteIdx ? "active" : ""}" data-i="${i}">
+      <div class="ni-times">发布 ${esc(day(n.publishTime))} · ${n.lastUpdate ? "编辑 " + esc(day(n.lastUpdate)) : "未编辑"}</div>
+      <div class="ni-title">${n.pinned ? '<span class="pin">置顶</span>' : ""}${esc(n.title)}</div>
+      <div class="ni-meta"><span class="h">♥ ${fmt(n.likes)}</span><span>💬 ${fmt(n.commentCount)}</span></div>
+    </div>`).join("");
+  document.querySelectorAll(".note-item").forEach(el => el.onclick = () => {
+    state.noteIdx = Number(el.dataset.i);
+    resetCommits(currentNote());
+    renderList(); renderCompare(); renderTimeline();
+  });
+  document.querySelectorAll(".sortbar button").forEach(b => b.classList.toggle("on", b.dataset.s === state.sort));
+  renderBCard();
+}
+
+/* ---------- compare ---------- */
+function paneHTML(side, hash, n) {
+  const s = snapOf(hash, n);
+  const c = hash ? D.commits.find(x => x.hash === hash) : null;
+  const otherS = snapOf(side === "left" ? state.R : state.L, n);
+  const sum = diffSummary(side === "right" ? otherS : null, s);
+  const lbl = side === "left" ? "基准" : "对比";
+  const badge = side === "right" && hash && s
+    ? (sum.count
+        ? `<span class="diffchip has">${sum.count} 处更新</span>`
+        : `<span class="diffchip">无变化</span>`)
+    : "";
+  const stamp = s ? (s.lastUpdate || s.publishTime || "") : "";
+  const stampLabel = s && s.lastUpdate ? "编辑" : "发布";
+  const slot = `<div class="slot ${side}">
+      <span class="side-lbl">${lbl}</span>
+      ${hash ? `<span class="when">${stamp ? stampLabel + " " + esc(stamp.slice(0, 16)) : ""}</span>`
+             : '<span class="when">未选择提交</span>'}
+      <span class="slot-tools">${badge}${hash ? `<button class="slot-x" data-side="${side}" title="移除">×</button>` : ""}</span>
+    </div>`;
+  if (!hash) {
+    const msg = side === "left" ? "没有更早的提交" : "未选择提交，可从右侧拖入";
+    return slot + `<div class="pmedia"></div><div class="pinfo"><div class="p-empty">${msg}</div></div>`;
+  }
+  if (!s) {
+    return slot + `<div class="pmedia"></div><div class="pinfo"><div class="p-empty">这个提交里没有这篇笔记</div></div>`;
+  }
+  const other = otherS;
+  const base = side === "right" ? otherS : s;
+  const cur = s;
+  const imgs = cur.images || [];
+  const idx = Math.min(side === "left" ? state.imgL : state.imgR, Math.max(0, imgs.length - 1));
+  const imgChanged = base && JSON.stringify(base.images || []) !== JSON.stringify(imgs);
+  const nav = imgs.length > 1
+    ? `<button class="nav prev" data-side="${side}" data-d="-1">‹</button>
+       <button class="nav next" data-side="${side}" data-d="1">›</button>
+       <div class="idx">${idx + 1}/${imgs.length}</div>` : "";
+
+  const t = diffParts(base ? base.title : cur.title, cur.title);
+  const body = diffParts(base ? base.content : cur.content, cur.content);
+  const tagsOf = x => new Set(x ? x.tags || [] : []);
+  const tl = tagsOf(base), tr = tagsOf(cur);
+  const tagsHtml = Array.from(new Set([...(base ? base.tags : []), ...cur.tags])).map(t => {
+    const inL = tl.has(t), inR = tr.has(t);
+    if (side === "right" && inR && !inL) return '<span class="p-tag"><mark class="add">#' + esc(t) + "</mark></span>";
+    if (side === "left" && inL && !inR) return '<span class="p-tag"><mark class="del">#' + esc(t) + "</mark></span>";
+    if (!inR && side === "right") return "";
+    if (!inL && side === "left") return "";
+    return '<span class="p-tag">#' + esc(t) + "</span>";
+  }).join("");
+
+  const stat = (key, label) => `<div class="p-stat"><b>${numDiff(base ? base[key] : cur[key], cur[key], side)}</b><span>${label}</span></div>`;
+
+  const L = base ? base.comments || [] : [];
+  const R = cur.comments || [];
+  const mapL = new Map(L.map(c => [c["评论ID"], c]));
+  const mapR = new Map(R.map(c => [c["评论ID"], c]));
+  let cm;
+  if (side === "left") {
+    cm = L.map(c => {
+      const r = mapR.get(c["评论ID"]);
+      return cmBlock(c, !r, r, "left");
+    }).join("");
+  } else {
+    cm = R.map(c => {
+      const l = mapL.get(c["评论ID"]);
+      return cmBlock(c, false, null, "right", l);
+    }).join("");
+  }
+
+  return slot + `
+    <div class="pmedia ${imgChanged ? "changed" : ""}">
+      ${imgs[idx] ? `<img src="${src(imgs[idx])}" data-zoom="${src(imgs[idx])}" alt="">` : '<div class="p-empty" style="color:#888">无图片</div>'}
+      ${imgChanged ? '<div class="imgbadge">图片有更新</div>' : ""}
+      ${nav}
+    </div>
+    <div class="pinfo">
+      <div class="p-author">${(bloggerOf(n).avatar) ? `<img src="${src(bloggerOf(n).avatar)}" alt="">` : ""}
+        <span class="nm">${esc(cur.author || n.author)}</span></div>
+      <h2 class="p-title">${renderParts(t[side], side)}</h2>
+      <div class="p-text">${renderParts(body[side], side)}</div>
+      <div class="p-tags">${tagsHtml}</div>
+      <div class="p-stats">
+        ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}${stat("shares", "分享")}
+      </div>
+      <div class="p-meta"><span>发布 ${esc(day(cur.publishTime))}</span><span>${cur.lastUpdate ? "编辑 " + esc(day(cur.lastUpdate)) : "未编辑"}</span></div>
+      <div class="p-cm-title">评论 ${R.length} 条</div>
+      ${cm || '<div class="p-empty">无评论</div>'}
+      <div class="p-meta" style="margin-top:14px">抓取于 ${esc(cur.crawlTime || "—")}</div>
+    </div>`;
+}
+
+function cmBlock(c, removed, other, side, baseline) {
+  const cmp = side === "right" ? baseline : other;
+  const isNew = side === "right" && !cmp;
+  let text;
+  if (cmp) {
+    const d = diffParts(cmp["内容"], c["内容"]);
+    text = renderParts(d[side], side);
+  } else {
+    text = esc(c["内容"]);
+  }
+  const likeHtml = cmp && String(cmp["点赞数"]) !== String(c["点赞数"])
+    ? '<span class="' + (side === "right" ? "up" : "down") + '">♥ ' + esc(c["点赞数"]) + "</span>"
+    : "♥ " + esc(c["点赞数"]);
+  const subs = (c["子评论"] || []).map(x => {
+    const others = (cmp && cmp["子评论"]) || [];
+    const same = others.some(o => o["用户"] === x["用户"] && o["内容"] === x["内容"]);
+    const cls = (side === "right" && !same) ? "add" : (side === "left" && cmp && !same) ? "del" : "";
+    const body = cls ? `<mark class="${cls}">${esc(x["内容"])}</mark>` : esc(x["内容"]);
+    return `<div class="p-cm-sub"><b>${esc(x["用户"])}</b>：${body}</div>`;
+  }).join("");
+  return `<div class="p-cm ${isNew ? "added" : removed ? "removed" : ""}">
+      <div class="p-cm-name"><b>${esc(c["用户"])}</b> · ${esc(c["IP属地"] || "")}</div>
+      <div class="p-cm-text">${text}</div>
+      <div class="p-cm-meta">${likeHtml}<span>${esc(day(c["时间"]))}</span></div>
+      ${subs}
+    </div>`;
+}
+
+function renderCompare() {
+  const n = currentNote();
+  if (!n) { $("#cmp").innerHTML = ""; return; }
+  $("#cmp").innerHTML = `<section class="pane" data-side="left">${paneHTML("left", state.L, n)}</section>
+    <section class="pane" data-side="right">${paneHTML("right", state.R, n)}</section>`;
+  document.querySelectorAll(".pane").forEach(p => {
+    p.addEventListener("dragover", e => { e.preventDefault(); p.classList.add("drag"); });
+    p.addEventListener("dragleave", () => p.classList.remove("drag"));
+    p.addEventListener("drop", e => {
+      e.preventDefault(); p.classList.remove("drag");
+      const h = e.dataTransfer.getData("text/plain");
+      if (!h) return;
+      if (p.dataset.side === "left") state.L = h; else state.R = h;
+      renderCompare(); renderTimeline();
+    });
+  });
+  document.querySelectorAll(".slot-x").forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      if (btn.dataset.side === "left") state.L = null; else state.R = null;
+      renderCompare(); renderTimeline();
+    };
+  });
+  document.querySelectorAll(".pmedia img[data-zoom]").forEach(img => {
+    img.onclick = () => { $("#lbimg").src = img.dataset.zoom; $("#lb").classList.add("show"); };
+  });
+  document.querySelectorAll(".pmedia .nav").forEach(b => {
+    b.onclick = () => {
+      const d = Number(b.dataset.d);
+      const sl = snapOf(state.L, n), sr = snapOf(state.R, n);
+      const lenL = Math.max(1, (sl && sl.images ? sl.images.length : 1));
+      const lenR = Math.max(1, (sr && sr.images ? sr.images.length : 1));
+      state.imgL = (state.imgL + d + lenL) % lenL;
+      state.imgR = (state.imgR + d + lenR) % lenR;
+      renderCompare();
+    };
+  });
+  syncScroll();
+}
+
+let scrolling = false;
+function syncScroll() {
+  const panes = document.querySelectorAll(".pinfo");
+  if (panes.length < 2) return;
+  panes.forEach(el => {
+    el.onscroll = () => {
+      if (scrolling) return;
+      scrolling = true;
+      const ratio = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
+      panes.forEach(other => {
+        if (other !== el) other.scrollTop = ratio * Math.max(1, other.scrollHeight - other.clientHeight);
+      });
+      requestAnimationFrame(() => { scrolling = false; });
+    };
+  });
+}
+
+/* ---------- timeline ---------- */
+function inRange(d) {
+  if (!state.filter.start) return true;
+  const end = state.filter.end || state.filter.start;
+  return d >= state.filter.start && d <= end;
+}
+function commitTime(c, n) {
+  const s = snapOf(c.hash, n) || {};
+  return s.lastUpdate || s.publishTime || c.date || "";
+}
+
+function renderTimeline() {
+  const n = currentNote();
+  const link = $("#tllink");
+  if (link) {
+    if (n && n.url) { link.href = n.url; link.style.display = ""; }
+    else { link.style.display = "none"; }
+  }
+  const all = noteCommits(n);
+  const list = all.filter(c => inRange(commitTime(c, n).slice(0, 10)));
+  $("#flbl").textContent = !state.filter.start ? "全部时间"
+    : (state.filter.end && state.filter.end !== state.filter.start
+        ? state.filter.start + " ~ " + state.filter.end : state.filter.start);
+  $("#fbtn").classList.toggle("on", !!state.filter.start);
+  if (!list.length) {
+    $("#tlbody").innerHTML = '<div class="tl-empty">' + (all.length ? "该时间段内没有记录" : "这篇笔记还没有提交记录") + "</div>";
+    return;
+  }
+  const name = { A: "新增", M: "修改", D: "删除" };
+  const byDay = {};
+  list.forEach(c => {
+    const d = commitTime(c, n).slice(0, 10);
+    (byDay[d] = byDay[d] || []).push(c);
+  });
+  $("#tlbody").innerHTML = Object.keys(byDay).sort().map(d => {
+    const cards = byDay[d].sort((a, b) => commitTime(a, n).localeCompare(commitTime(b, n))).map(c => {
+      const ch = c.notes.find(x => x.folder === n.folder && x.blogger === n.blogger);
+      const sts = Object.keys(ch.statuses).map(st => {
+        const g = ch.statuses[st].groups;
+        const parts = Object.keys(g).filter(k => k === "文字" || k === "图片");
+        if (!parts.length) return "";
+        return '<span class="badge ' + st + '">' + (name[st] || st) + "</span>" +
+          parts.map(k => k + " " + g[k]).join(" · ");
+      }).filter(Boolean).join("　");
+      const cls = c.hash === state.L ? "in-left" : c.hash === state.R ? "in-right" : "";
+      const on = (c.hash === state.L || c.hash === state.R) ? "on" : "";
+      return `<div class="commit ${on}"><div class="ccard ${cls}" draggable="true" data-h="${esc(c.hash)}">
+        <div class="ctime-main">${esc(commitTime(c, n).slice(11, 16))}</div>
+        <div class="csum">${sts}</div></div></div>`;
+    }).join("");
+    return '<div class="day">' + esc(d) + "</div>" + cards;
+  }).join("");
+  document.querySelectorAll(".ccard").forEach(el => {
+    el.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("text/plain", el.dataset.h);
+      e.dataTransfer.effectAllowed = "copy";
+    });
+  });
+}
+function renderAll() { renderList(); renderCompare(); renderTimeline(); }
+
+/* ---------- calendar ---------- */
+const pad = (x) => String(x).padStart(2, "0");
+const ymd = (y, m, d) => y + "-" + pad(m + 1) + "-" + pad(d);
+const today = new Date().toISOString().slice(0, 10);
+function renderCal() {
+  const y = state.cal.y, m = state.cal.m;
+  const sd = new Date(y, m, 1).getDay();
+  const dim = new Date(y, m + 1, 0).getDate();
+  const pd = new Date(y, m, 0).getDate();
+  const cells = [];
+  for (let i = sd - 1; i >= 0; i--) cells.push({ d: pd - i, out: 1 });
+  for (let d = 1; d <= dim; d++) cells.push({ d, out: 0 });
+  while (cells.length % 7) cells.push({ d: cells.length - dim - sd + 1, out: 1 });
+  const inSel = c => {
+    if (c.out || !state.cal.start) return false;
+    const s = ymd(y, m, c.d), a = state.cal.start, b = state.cal.end;
+    return b ? (s >= a && s <= b) : s === a;
+  };
+  const edge = c => {
+    if (c.out || !state.cal.start) return false;
+    const s = ymd(y, m, c.d);
+    return s === state.cal.start || s === (state.cal.end || state.cal.start);
+  };
+  const dow = ["日","一","二","三","四","五","六"].map(x => '<div class="cal-dow">' + x + "</div>").join("");
+  const body = cells.map(c => {
+    const s = ymd(y, m, c.d);
+    const cls = ["cal-day", c.out ? "out" : "", edge(c) ? "edge" : "", (!edge(c) && inSel(c)) ? "rng" : "",
+                 s === today ? "today" : ""].join(" ");
+    return '<div class="' + cls + '" data-day="' + (c.out ? "" : s) + '">' + c.d + "</div>";
+  }).join("");
+  $("#calbody").innerHTML = `<div class="cal-top"><button class="cal-nav" data-nav="-1">‹</button>
+    <div class="cal-t">${y} 年 ${m + 1} 月</div><button class="cal-nav" data-nav="1">›</button></div>
+    <div class="cal-grid">${dow}${body}</div>`;
+  $("#calbody").querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
+    let nm = state.cal.m + Number(b.dataset.nav), ny = state.cal.y;
+    if (nm < 0) { nm = 11; ny--; } if (nm > 11) { nm = 0; ny++; }
+    state.cal.m = nm; state.cal.y = ny; renderCal();
+  });
+  $("#calbody").querySelectorAll(".cal-day:not(.out)").forEach(el => el.onclick = () => {
+    const s = el.dataset.day;
+    if (!state.cal.start || state.cal.end) { state.cal.start = s; state.cal.end = null; }
+    else if (s < state.cal.start) { state.cal.end = state.cal.start; state.cal.start = s; }
+    else { state.cal.end = s; }
+    renderCal();
+  });
+  $("#calhint").textContent = state.cal.start
+    ? (state.cal.end && state.cal.end !== state.cal.start ? state.cal.start + " ~ " + state.cal.end : state.cal.start)
+    : "点一天选中，再点一天选范围";
+}
+function openCal() {
+  if (!state.cal.y) { const d = new Date(); state.cal.y = d.getFullYear(); state.cal.m = d.getMonth();
+    state.cal.start = state.filter.start; state.cal.end = state.filter.end; }
+  renderCal();
+  const pop = $("#calpop"), r = $("#fbtn").getBoundingClientRect();
+  pop.classList.add("show");
+  pop.style.left = Math.max(8, Math.min(r.left - 30, window.innerWidth - 270)) + "px";
+  pop.style.top = (r.bottom + 6) + "px";
+}
+
+renderBloggerSelect();
+resetCommits(currentNote());
+renderAll();
+
+$("#bsel").onchange = (e) => { state.blogger = e.target.value; state.noteIdx = 0; resetCommits(currentNote()); renderAll(); };
+document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
+  state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
+});
+$("#fbtn").onclick = (e) => { e.stopPropagation(); openCal(); };
+$("#fclear").onclick = (e) => { e.stopPropagation(); state.filter.start = null; state.filter.end = null; renderTimeline(); };
+$("#calapply").onclick = () => {
+  state.filter.start = state.cal.start; state.filter.end = state.cal.end || state.cal.start;
+  $("#calpop").classList.remove("show"); renderTimeline();
+};
+$("#calclear").onclick = () => {
+  state.cal.start = null; state.cal.end = null; state.filter.start = null; state.filter.end = null;
+  $("#calpop").classList.remove("show"); renderTimeline();
+};
+document.addEventListener("click", (e) => {
+  const pop = $("#calpop");
+  if (pop.classList.contains("show") && !pop.contains(e.target) && !$("#fbtn").contains(e.target)) pop.classList.remove("show");
+});
+$("#lb").onclick = () => $("#lb").classList.remove("show");
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { $("#lb").classList.remove("show"); $("#calpop").classList.remove("show"); }
+});
+"""
+
+HTML = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · 小红书笔记对比</title>
+<style>__CSS__</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="side-top">
+      <div class="bcard" id="bcard"></div>
+      <select id="bsel"></select>
+      <div class="sortbar">
+        <button data-s="update">按更新时间</button>
+        <button data-s="publish">按发布时间</button>
+      </div>
+    </div>
+    <div class="note-list" id="nlist"></div>
+  </aside>
+  <main class="main"><div class="cmp" id="cmp"></div></main>
+  <aside class="tl">
+    <div class="tl-head">
+      <a class="tl-link" id="tllink" href="#" target="_blank" rel="noopener">在小红书打开 ↗</a>
+      <div class="tl-h"><span class="dot"></span>变更记录</div>
+      <button class="fbtn" id="fbtn">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
+        <span class="lbl" id="flbl"></span><span class="x" id="fclear">×</span>
+      </button>
+    </div>
+    <div class="tl-body" id="tlbody"></div>
+  </aside>
+</div>
+<div class="calpop" id="calpop">
+  <div id="calbody"></div>
+  <div class="cal-act"><button id="calclear">清除</button><button class="p" id="calapply">应用</button></div>
+  <div class="cal-hint" id="calhint"></div>
+</div>
+<div class="lb" id="lb"><img id="lbimg" src="" alt=""></div>
+<script>const DATA = __DATA__;</script>
+<script>__JS__</script>
+</body>
+</html>
+"""
+
+
+def main():
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    title = bloggers[0]["name"] if bloggers else "笔记"
+    doc = (HTML.replace("__TITLE__", title).replace("__CSS__", CSS)
+               .replace("__DATA__", json.dumps(payload, ensure_ascii=False))
+               .replace("__JS__", JS))
+    with open(OUT, "w", encoding="utf-8") as fh:
+        fh.write(doc)
+    print("WROTE", OUT, len(doc))
+    print("NOTES", len(notes), "COMMITS", len(commits), "SNAPSHOTS", len(snapshots), "POOL", len(POOL))
+
+
+if __name__ == "__main__":
+    main()
