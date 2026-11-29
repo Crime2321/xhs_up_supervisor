@@ -426,6 +426,46 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:90;cursor:zoom-out;padding:20px}
 .lb.show{display:flex}
 .lb img{max-width:100%;max-height:100%;object-fit:contain}
+
+/* ---------- 移动端 ---------- */
+.mbar{display:none}
+.backdrop{display:none}
+.sideswitch{display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:80;background:#fff;border-radius:16px 16px 0 0;
+ box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:14px 16px 22px;transform:translateY(100%);transition:transform .2s;display:none}
+.sheet.show{transform:none;display:block}
+.sheet .sh-t{font-size:13px;font-weight:650;margin-bottom:10px}
+.sheet button{width:100%;padding:12px;margin-bottom:8px;border-radius:10px;border:1px solid #ececf1;background:#fafafb;
+ font-size:13.5px;font-family:inherit;color:#33333a}
+.sheet button:active{background:#f0f0f4}
+.sheet .cancel{background:#fff;border-color:#e6e6ec;color:#8a8a96}
+@media (max-width:1024px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side,.tl{position:fixed;top:0;bottom:0;width:min(84vw,320px);z-index:70;
+   transition:transform .22s ease;background:#fff}
+  .side{left:0;border-right:1px solid #ebebef;transform:translateX(-102%)}
+  .tl{right:0;border-left:1px solid #ebebef;transform:translateX(102%)}
+  .side.open,.tl.open{transform:none}
+  .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:65;opacity:0;pointer-events:none;transition:opacity .2s}
+  .backdrop.show{opacity:1;pointer-events:auto}
+  .mbar{display:flex;align-items:center;gap:8px;position:fixed;top:0;left:0;right:0;height:48px;z-index:62;
+   background:#fff;border-bottom:1px solid #ebebef;padding:0 10px}
+  .mbar button{border:1px solid #ececf1;background:#fafafb;border-radius:8px;padding:6px 10px;font-size:12px;
+   font-family:inherit;color:#4a4a55}
+  .mbar .mtitle{flex:1;text-align:center;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .main{padding:0 8px 8px;padding-top:56px}
+  .cmp{grid-template-columns:minmax(0,1fr);gap:0}
+  .cmp .pane[data-side="left"]{display:none}
+  .cmp.show-left .pane[data-side="left"]{display:flex}
+  .cmp.show-left .pane[data-side="right"]{display:none}
+  .sideswitch{display:flex;gap:6px;position:fixed;top:52px;left:8px;right:8px;z-index:61}
+  .sideswitch button{flex:1;padding:6px;border-radius:8px;border:1px solid #ececf1;background:#fff;font-size:12px;
+   font-family:inherit;color:#7a7a86}
+  .sideswitch button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
+  .main{padding-top:92px}
+  .pmedia{height:38vh;min-height:220px;max-height:460px}
+  .pinfo{padding:14px 14px 30px}
+}
 """
 
 JS = r"""
@@ -592,6 +632,7 @@ function renderList() {
   document.querySelectorAll(".note-item").forEach(el => el.onclick = () => {
     state.noteIdx = Number(el.dataset.i);
     resetCommits(currentNote());
+    if (isMobile()) closeDrawers();
     renderList(); renderCompare(); renderTimeline();
   });
   document.querySelectorAll(".sortbar button").forEach(b => b.classList.toggle("on", b.dataset.s === state.sort));
@@ -744,6 +785,8 @@ function renderCompare() {
   document.querySelectorAll(".pmedia img[data-zoom]").forEach(img => {
     img.onclick = () => { $("#lbimg").src = img.dataset.zoom; $("#lb").classList.add("show"); };
   });
+  const mt = document.getElementById("m-title");
+  if (mt) mt.textContent = n.title;
   document.querySelectorAll(".pmedia .nav").forEach(b => {
     b.onclick = () => {
       const d = Number(b.dataset.d);
@@ -843,6 +886,9 @@ function renderTimeline() {
       e.dataTransfer.setData("text/plain", el.dataset.h);
       e.dataTransfer.effectAllowed = "copy";
     });
+    el.addEventListener("click", () => {
+      if (isMobile()) openSheet(el.dataset.h);
+    });
   });
 }
 function renderAll() { renderList(); renderCompare(); renderTimeline(); }
@@ -905,6 +951,50 @@ function openCal() {
   pop.style.left = Math.max(8, Math.min(r.left - 30, window.innerWidth - 270)) + "px";
   pop.style.top = (r.bottom + 6) + "px";
 }
+
+/* ---------- 移动端交互 ---------- */
+const mq = window.matchMedia("(max-width:1024px)");
+const isMobile = () => mq.matches;
+let pendingHash = null;
+
+function closeDrawers() {
+  document.querySelectorAll(".side,.tl").forEach(e => e.classList.remove("open"));
+  $("#backdrop").classList.remove("show");
+}
+function openDrawer(sel) {
+  closeDrawers();
+  const el = document.querySelector(sel);
+  if (el) el.classList.add("open");
+  $("#backdrop").classList.add("show");
+}
+function closeSheet() {
+  $("#sheet").classList.remove("show");
+  pendingHash = null;
+}
+function openSheet(hash) {
+  pendingHash = hash;
+  $("#sh-title").textContent = "提交 " + hash.slice(0, 7);
+  $("#sheet").classList.add("show");
+}
+$("#m-notes").onclick = () => openDrawer(".side");
+$("#m-log").onclick = () => openDrawer(".tl");
+$("#backdrop").onclick = () => { closeDrawers(); closeSheet(); };
+$("#sh-left").onclick = () => {
+  if (pendingHash) { state.L = pendingHash; renderCompare(); renderTimeline(); }
+  closeSheet();
+};
+$("#sh-right").onclick = () => {
+  if (pendingHash) { state.R = pendingHash; renderCompare(); renderTimeline(); }
+  closeSheet();
+};
+$("#sh-cancel").onclick = closeSheet;
+document.querySelectorAll("#sideswitch button").forEach(b => {
+  b.onclick = () => {
+    const left = b.dataset.s === "left";
+    $("#cmp").classList.toggle("show-left", left);
+    document.querySelectorAll("#sideswitch button").forEach(x => x.classList.toggle("on", x === b));
+  };
+});
 
 renderBloggerSelect();
 resetCommits(currentNote());
@@ -972,6 +1062,22 @@ HTML = """<!DOCTYPE html>
     </div>
     <div class="tl-body" id="tlbody"></div>
   </aside>
+</div>
+<div class="mbar">
+  <button id="m-notes">笔记</button>
+  <span class="mtitle" id="m-title"></span>
+  <button id="m-log">变更</button>
+</div>
+<div class="sideswitch" id="sideswitch">
+  <button data-s="left">基准</button>
+  <button data-s="right" class="on">对比</button>
+</div>
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet">
+  <div class="sh-t" id="sh-title"></div>
+  <button id="sh-left">设为基准（左）</button>
+  <button id="sh-right">设为对比（右）</button>
+  <button class="cancel" id="sh-cancel">取消</button>
 </div>
 <div class="calpop" id="calpop">
   <div id="calbody"></div>
