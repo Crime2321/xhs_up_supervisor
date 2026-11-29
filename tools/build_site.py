@@ -1072,12 +1072,11 @@ function renderTimeline() {
       const badges = Object.keys(ch.statuses).map(st =>
         '<span class="badge ' + st + '">' + (name[st] || st) + "</span>").join(" ");
       const flds = (ch.fields || []).join(" · ");
-      return badges + (flds ? " " + flds : "");
       const cls = c.hash === state.L ? "in-left" : c.hash === state.R ? "in-right" : "";
       const on = (c.hash === state.L || c.hash === state.R) ? "on" : "";
       return `<div class="commit ${on}"><div class="ccard ${cls}" draggable="true" data-h="${esc(c.hash)}">
         <div class="ctime-main">${esc(commitTime(c, n).slice(11, 16))}</div>
-        <div class="csum">${sts}</div></div></div>`;
+        <div class="csum">${badges}${flds ? " " + esc(flds) : ""}</div></div></div>`;
     }).join("");
     return '<div class="day">' + esc(d) + "</div>" + cards;
   }).join("");
