@@ -82,16 +82,24 @@ def safe(s, n=40):
     return re.sub(r"\s+", " ", s).strip().strip(".")[:n] or "untitled"
 
 
+def img_id(url):
+    """从图片 URL 里取稳定标识：去掉查询串和 '!格式' 后缀，只留对象 id。
+
+    CDN 地址里含时间签名段（如 202611291916），整串参与哈希会每轮都变。
+    """
+    u = (url or "").split("?")[0].split("!")[0]
+    return u.rsplit("/", 1)[-1]
+
+
 def fingerprint(note):
-    """标题 + 正文 + 图片列表（去掉会过期的查询参数）。"""
+    """标题 + 正文 + 图片对象 id。"""
     h = hashlib.sha1()
     h.update((note.get("title") or "").encode())
     h.update(b"\x00")
     h.update((note.get("desc") or "").encode())
     h.update(b"\x00")
     for im in note.get("imageList") or []:
-        u = (im.get("urlDefault") or im.get("urlPre") or "").split("?")[0]
-        h.update(u.encode())
+        h.update(img_id(im.get("urlDefault") or im.get("urlPre") or "").encode())
         h.update(b"|")
     return h.hexdigest()
 
