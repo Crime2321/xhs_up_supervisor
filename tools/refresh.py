@@ -424,7 +424,8 @@ def main():
     json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
                "排序": "最近抓取", "笔记": tracked},
               open(TRACKED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    json.dump({"tier": tier, "checked": len(selected), "changed": len(changed),
+    json.dump({"博主": os.path.basename(BASE), "tier": tier, "checked": len(selected),
+               "changed": len(changed),
                "details": details,
                "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")},
               open("/tmp/refresh_result.json", "w", encoding="utf-8"), ensure_ascii=False)
