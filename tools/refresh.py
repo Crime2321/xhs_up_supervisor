@@ -11,6 +11,7 @@ import hashlib
 import itertools
 import json
 import os
+import random
 import re
 import time
 import urllib.request
@@ -289,12 +290,13 @@ def main():
     due = []
     for rank, n in enumerate(ordered, 1):
         interval = 3600 if rank <= 5 else 21600 if rank <= 30 else 86400
-        last = float(manifest.get(n["id"], {}).get("lastChecked") or 0)
-        if now - last >= interval:
-            due.append((rank, n))
+        rec = manifest.get(n["id"], {})
+        nxt = float(rec.get("nextCheck") or 0)
+        if now >= nxt:
+            due.append((rank, n, interval))
     log("due: %d / %d (<=5 hourly, <=30 every 6h, rest daily)" % (len(due), len(notes)))
 
-    for rank, n in due:
+    for rank, n, interval in due:
         light, err = tool("get_feed_detail", {"feed_id": n["id"], "xsec_token": n["token"],
                                               "load_all_comments": False})
         if err:
@@ -310,7 +312,9 @@ def main():
         rec = manifest.setdefault(n["id"], {})
         rec.update({"title": n["title"], "token": n["token"], "pinned": n["pinned"],
                     "publishTime": fmt(note.get("time")) or rec.get("publishTime", ""),
-                    "lastChecked": now})
+                    "lastChecked": now,
+                    # 下次检查时间加 ±10% 抖动，避免所有笔记长期同步在同一小时
+                    "nextCheck": now + interval * random.uniform(0.9, 1.1)})
         folder = rec.get("folder") or find_folder(n["id"])
         if folder:
             rec["folder"] = folder
