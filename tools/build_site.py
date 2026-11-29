@@ -798,6 +798,16 @@ function renderCompare() {
       renderCompare();
     };
   });
+  if (isMobile()) {
+    // 图片上左右滑：切换图片
+    document.querySelectorAll(".pmedia").forEach(m => {
+      addSwipe(m, () => stepImage(1), () => stepImage(-1));
+    });
+    // 其余区域左右滑：切换基准 / 对比
+    document.querySelectorAll(".pinfo").forEach(p => {
+      addSwipe(p, () => setSide("right"), () => setSide("left"));
+    });
+  }
   syncScroll();
 }
 
@@ -973,8 +983,51 @@ function closeSheet() {
 }
 function openSheet(hash) {
   pendingHash = hash;
-  $("#sh-title").textContent = "提交 " + hash.slice(0, 7);
+  const n = currentNote();
+  const s = snapOf(hash, n) || {};
+  const stamp = s.lastUpdate || s.publishTime || "";
+  $("#sh-title").textContent = stamp
+    ? (s.lastUpdate ? "编辑于 " : "发布于 ") + stamp.slice(0, 16)
+    : "选择这一版的位置";
   $("#sheet").classList.add("show");
+}
+
+function setSide(side) {
+  const left = side === "left";
+  $("#cmp").classList.toggle("show-left", left);
+  document.querySelectorAll("#sideswitch button").forEach(x =>
+    x.classList.toggle("on", x.dataset.s === side));
+}
+
+function stepImage(d) {
+  const n = currentNote();
+  const sl = snapOf(state.L, n), sr = snapOf(state.R, n);
+  const lenL = Math.max(1, (sl && sl.images ? sl.images.length : 1));
+  const lenR = Math.max(1, (sr && sr.images ? sr.images.length : 1));
+  if (lenL <= 1 && lenR <= 1) return;
+  state.imgL = (state.imgL + d + lenL) % lenL;
+  state.imgR = (state.imgR + d + lenR) % lenR;
+  renderCompare();
+}
+
+// 横向滑动：左侧回调 = 向左滑，右侧回调 = 向右滑
+function addSwipe(el, onLeft, onRight) {
+  let sx = 0, sy = 0, tracking = false;
+  el.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { tracking = false; return; }
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    tracking = true;
+  }, { passive: true });
+  el.addEventListener("touchend", (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 50) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.4) return;   // 竖向滚动，不算滑动
+    if (dx < 0) onLeft(); else onRight();
+  }, { passive: true });
 }
 $("#m-notes").onclick = () => openDrawer(".side");
 $("#m-log").onclick = () => openDrawer(".tl");
@@ -989,11 +1042,7 @@ $("#sh-right").onclick = () => {
 };
 $("#sh-cancel").onclick = closeSheet;
 document.querySelectorAll("#sideswitch button").forEach(b => {
-  b.onclick = () => {
-    const left = b.dataset.s === "left";
-    $("#cmp").classList.toggle("show-left", left);
-    document.querySelectorAll("#sideswitch button").forEach(x => x.classList.toggle("on", x === b));
-  };
+  b.onclick = () => setSide(b.dataset.s);
 });
 
 renderBloggerSelect();
@@ -1075,8 +1124,8 @@ HTML = """<!DOCTYPE html>
 <div class="backdrop" id="backdrop"></div>
 <div class="sheet" id="sheet">
   <div class="sh-t" id="sh-title"></div>
-  <button id="sh-left">设为基准（左）</button>
-  <button id="sh-right">设为对比（右）</button>
+  <button id="sh-left">设为基准</button>
+  <button id="sh-right">设为对比</button>
   <button class="cancel" id="sh-cancel">取消</button>
 </div>
 <div class="calpop" id="calpop">
