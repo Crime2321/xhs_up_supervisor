@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+from datetime import datetime, timedelta, timezone
 
 ROOT = "/home/ubuntu/xhs_up_supervisor"
 DATA_ROOT = os.path.join(ROOT, "data")
@@ -224,7 +225,8 @@ for c in commits:
         snapshots[h] = snap
 
 payload = {"bloggers": bloggers, "notes": notes, "commits": commits,
-           "snapshots": snapshots, "pool": POOL}
+           "snapshots": snapshots, "pool": POOL,
+           "builtAt": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")}
 
 
 def substantive(a, b):
@@ -361,9 +363,11 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .tl-head{padding:16px 14px 12px;border-bottom:1px solid #f2f2f5}
 .tl-h{font-size:13px;font-weight:650;display:flex;align-items:center;gap:6px}
 .tl-h .dot{width:6px;height:6px;border-radius:50%;background:#ff2442}
-.tl-link{display:inline-flex;align-items:center;gap:4px;margin-bottom:10px;font-size:11.5px;color:#8a8a96;
+.tl-link{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8a96;
  text-decoration:none;border:1px solid #ececf1;border-radius:7px;padding:4px 9px;background:#fafafb}
 .tl-link:hover{color:#e01a37;border-color:#ffd0d7;background:#fff7f8}
+.tl-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tl-updated{font-size:10.5px;color:#b0b0b8;white-space:nowrap}
 .tl-tip{font-size:10.5px;color:#b0b0b8;margin-top:5px;line-height:1.5}
 .fbtn{margin-top:9px;width:100%;display:flex;align-items:center;gap:6px;background:#fafafb;border:1px solid #ececf1;
  border-radius:8px;padding:7px 9px;font-size:11.5px;color:#5a5a66;cursor:pointer;font-family:inherit}
@@ -888,6 +892,8 @@ renderBloggerSelect();
 resetCommits(currentNote());
 renderAll();
 
+$("#tlupdated").textContent = D.builtAt ? "更新于 " + D.builtAt : "";
+
 $("#bsel").onchange = (e) => { state.blogger = e.target.value; state.noteIdx = 0; resetCommits(currentNote()); renderAll(); };
 document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
   state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
@@ -936,7 +942,10 @@ HTML = """<!DOCTYPE html>
   <main class="main"><div class="cmp" id="cmp"></div></main>
   <aside class="tl">
     <div class="tl-head">
-      <a class="tl-link" id="tllink" href="#" target="_blank" rel="noopener">在小红书打开 ↗</a>
+      <div class="tl-topline">
+        <a class="tl-link" id="tllink" href="#" target="_blank" rel="noopener">在小红书打开 ↗</a>
+        <span class="tl-updated" id="tlupdated"></span>
+      </div>
       <div class="tl-h"><span class="dot"></span>变更记录</div>
       <button class="fbtn" id="fbtn">
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
