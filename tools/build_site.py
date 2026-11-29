@@ -699,11 +699,11 @@ function paneHTML(side, hash, n) {
   const slot = `<div class="slot ${side}">
       <span class="side-lbl">${lbl}</span>
       ${hash ? `<span class="when">${stamp ? stampLabel + " " + esc(stamp.slice(0, 16)) : ""}</span>`
-             : '<span class="when">未选择提交</span>'}
+             : '<span class="when">未选择对比笔记</span>'}
       <span class="slot-tools">${badge}${hash ? `<button class="slot-x" data-side="${side}" title="移除">×</button>` : ""}</span>
     </div>`;
   if (!hash) {
-    const msg = side === "left" ? "没有更早的提交" : "未选择提交，可从右侧拖入";
+    const msg = side === "left" ? "没有更早的提交" : "未选择对比笔记，可从右侧拖入";
     return slot + `<div class="pmedia"></div><div class="pinfo"><div class="p-empty">${msg}</div></div>`;
   }
   if (!s) {
