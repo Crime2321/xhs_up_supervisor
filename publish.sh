@@ -2,7 +2,15 @@
 # 把构建产物同步到 nginx 站点目录
 set -e
 cd "$(dirname "$0")"
+
 sudo install -d -o www-data -g www-data /var/www/xhs
-sudo install -m 644 -o www-data -g www-data site/index.html /var/www/xhs/index.html
-[ -f site/avatar.png ] && sudo install -m 644 -o www-data -g www-data site/avatar.png /var/www/xhs/avatar.png
-echo "published $(date '+%H:%M:%S') -> http://127.0.0.1/"
+
+if command -v rsync >/dev/null 2>&1; then
+  sudo rsync -a --delete --chown=www-data:www-data site/ /var/www/xhs/
+else
+  sudo rm -rf /var/www/xhs/images
+  sudo cp -r site/. /var/www/xhs/
+  sudo chown -R www-data:www-data /var/www/xhs
+fi
+
+echo "published $(date '+%H:%M:%S') -> $(du -sh /var/www/xhs | cut -f1)"

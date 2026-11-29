@@ -27,10 +27,21 @@ def mime_of(path):
             "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(ext, "image/jpeg")
 
 
+IMG_DIR = os.path.join(ROOT, "site", "images")
+
+
 def pool_bytes(blob, path):
+    """把图片写到 site/images/，返回内容哈希；同一内容只存一份。"""
     key = hashlib.sha1(blob).hexdigest()[:16]
+    ext = os.path.splitext(path)[1].lower() or ".jpg"
+    name = key + ext
     if key not in POOL:
-        POOL[key] = "data:%s;base64,%s" % (mime_of(path), base64.b64encode(blob).decode())
+        os.makedirs(IMG_DIR, exist_ok=True)
+        fp = os.path.join(IMG_DIR, name)
+        if not os.path.isfile(fp):
+            with open(fp, "wb") as fh:
+                fh.write(blob)
+        POOL[key] = "images/" + name
     return key
 
 
@@ -956,6 +967,17 @@ def main():
                .replace("__JS__", JS))
     with open(OUT, "w", encoding="utf-8") as fh:
         fh.write(doc)
+
+    # 清掉没有被引用的历史图片
+    used = {os.path.basename(v) for v in POOL.values()}
+    if os.path.isdir(IMG_DIR):
+        for f in os.listdir(IMG_DIR):
+            if f not in used:
+                try:
+                    os.remove(os.path.join(IMG_DIR, f))
+                except OSError:
+                    pass
+
     print("WROTE", OUT, len(doc))
     print("NOTES", len(notes), "COMMITS", len(commits), "SNAPSHOTS", len(snapshots), "POOL", len(POOL))
 
