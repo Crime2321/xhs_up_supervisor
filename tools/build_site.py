@@ -772,7 +772,7 @@ function paneHTML(side, hash, n) {
       <div class="p-stats">
         ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}${stat("shares", "分享")}
       </div>
-      <div class="p-meta"><span>发布 ${esc(day(cur.publishTime))}</span><span>${cur.lastUpdate ? "编辑 " + esc(day(cur.lastUpdate)) : "未编辑"}</span></div>
+      <div class="p-meta"><span>发布 ${esc(day(cur.publishTime))}</span>${cur.lastUpdate ? `<span>编辑 ${esc(day(cur.lastUpdate))}</span>` : ""}</div>
       <div class="p-cm-title">评论 ${R.length} 条</div>
       ${cm || '<div class="p-empty">无评论</div>'}
       <div class="p-meta" style="margin-top:14px">抓取于 ${esc(cur.crawlTime || "—")}</div>
