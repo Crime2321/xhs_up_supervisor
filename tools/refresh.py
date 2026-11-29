@@ -274,30 +274,52 @@ def main():
 
     idx = next_index()
     changed = []
-    for i, n in enumerate(notes, 1):
+
+    # ---- 分级检查：最近 5 篇每小时，6-30 名每 6 小时，30 名以后每天 ----
+    now = time.time()
+
+    def pub_ts(rec):
+        try:
+            return datetime.strptime(rec.get("publishTime", ""), "%Y-%m-%d %H:%M:%S") \
+                .replace(tzinfo=TZ).timestamp()
+        except Exception:
+            return float("inf")      # 发布时间未知（新笔记）→ 当作最新，优先检查
+
+    ordered = sorted(notes, key=lambda n: pub_ts(manifest.get(n["id"], {})), reverse=True)
+    due = []
+    for rank, n in enumerate(ordered, 1):
+        interval = 3600 if rank <= 5 else 21600 if rank <= 30 else 86400
+        last = float(manifest.get(n["id"], {}).get("lastChecked") or 0)
+        if now - last >= interval:
+            due.append((rank, n))
+    log("due: %d / %d (<=5 hourly, <=30 every 6h, rest daily)" % (len(due), len(notes)))
+
+    for rank, n in due:
         light, err = tool("get_feed_detail", {"feed_id": n["id"], "xsec_token": n["token"],
                                               "load_all_comments": False})
         if err:
-            log("  [%d/%d] light fail %s: %s" % (i, len(notes), n["title"][:14], light[:60]))
+            log("  [#%d] light fail %s: %s" % (rank, n["title"][:14], light[:60]))
             time.sleep(1.0)
             continue
         try:
             note = json.loads(light)["data"]["note"]
         except Exception:
-            log("  [%d/%d] parse fail %s" % (i, len(notes), n["title"][:14]))
+            log("  [#%d] parse fail %s" % (rank, n["title"][:14]))
             continue
         fp = fingerprint(note)
-        rec = manifest.get(n["id"], {})
+        rec = manifest.setdefault(n["id"], {})
+        rec.update({"title": n["title"], "token": n["token"], "pinned": n["pinned"],
+                    "publishTime": fmt(note.get("time")) or rec.get("publishTime", ""),
+                    "lastChecked": now})
         folder = rec.get("folder") or find_folder(n["id"])
-        need = (fp != rec.get("内容指纹")) or (not folder)
-        if need:
+        if folder:
+            rec["folder"] = folder
+        if fp != rec.get("内容指纹") or not folder:
             changed.append((n, fp, folder))
-            log("  [%d/%d] CHANGED %s" % (i, len(notes), n["title"][:20]))
-        if i % 10 == 0:
-            log("  ... %d/%d" % (i, len(notes)))
+            log("  [#%d] CHANGED %s" % (rank, n["title"][:20]))
         time.sleep(0.8)
 
-    log("CHANGED: %d / %d" % (len(changed), len(notes)))
+    log("CHANGED: %d / %d" % (len(changed), len(due)))
 
     for n, fp, folder in changed:
         new_folder, ok = export_note(n["id"], n["token"], n["title"], n["pinned"], idx, folder)
