@@ -263,10 +263,10 @@ payload["visible"] = visible
 
 CSS = r"""
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
  background:#f2f2f5;color:#1d1d1f;font-size:14px;-webkit-font-smoothing:antialiased}
-.app{display:grid;grid-template-columns:252px minmax(0,1fr) 274px;height:100vh;overflow:hidden}
+.app{display:grid;grid-template-columns:252px minmax(0,1fr) 274px;height:100vh;height:100dvh;overflow:hidden}
 .scroll{overflow-y:auto;height:100%}
 .scroll::-webkit-scrollbar{width:7px}
 .scroll::-webkit-scrollbar-thumb{background:#d8d8de;border-radius:7px}
@@ -450,6 +450,8 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
   .side,.tl{overscroll-behavior:contain}
   .note-list,.tl-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   /* 抽屉打开时锁住底层卡片的滚动 */
+  body.drawer-open{overflow:hidden;height:100%}
+  body.drawer-open .main,body.drawer-open .mbar{pointer-events:none}
   body.drawer-open .pane{overflow:hidden !important;touch-action:none}
   .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:65;opacity:0;pointer-events:none;transition:opacity .2s}
   .backdrop.show{opacity:1;pointer-events:auto}
@@ -841,6 +843,7 @@ function attachImageDrag() {
     let sx = 0, sy = 0, dx = 0, dragging = false, decided = false;
 
     media.addEventListener("touchstart", (e) => {
+      if (document.body.classList.contains("drawer-open")) return;
       if (e.touches.length !== 1) return;
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
@@ -895,6 +898,7 @@ function attachSideDrag() {
     let sx = 0, sy = 0, dx = 0, dragging = false, decided = false;
 
     el.addEventListener("touchstart", (e) => {
+      if (document.body.classList.contains("drawer-open")) return;
       if (e.touches.length !== 1) return;
       sx = e.touches[0].clientX;
       sy = e.touches[0].clientY;
