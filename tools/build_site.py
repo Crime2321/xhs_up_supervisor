@@ -530,12 +530,17 @@ function resetCommits(n) {
   const list = noteCommits(n);
   if (!list.length) {
     state.R = null; state.L = null;
-  } else {
+  } else if (list.length > 1) {
     state.R = list[list.length - 1].hash;
-    // 只有一次提交时，左右都放它，避免左侧空白
-    state.L = list.length > 1 ? list[list.length - 2].hash : state.R;
+    state.L = list[list.length - 2].hash;
+  } else {
+    // 只有一次提交：放到左侧基准，右侧留空
+    state.L = list[0].hash;
+    state.R = null;
   }
   state.imgL = 0; state.imgR = 0;
+  // 手机端默认展示有内容的那一栏
+  if (isMobile()) setSide(state.R ? "right" : "left");
 }
 
 /* ---------- diff ---------- */
