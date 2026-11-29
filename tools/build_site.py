@@ -322,7 +322,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
 .pmedia{position:relative;height:46vh;min-height:280px;max-height:560px;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
-.pmedia img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+.mtrack{display:flex;width:100%;height:100%;transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
+.mtrack img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
 .pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
 .imgbadge{position:absolute;top:8px;left:8px;background:#1f883d;color:#fff;font-size:10px;padding:2px 7px;border-radius:5px}
 .pmedia .nav{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;
@@ -454,10 +455,10 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
    font-family:inherit;color:#4a4a55}
   .mbar .mtitle{flex:1;text-align:center;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .main{padding:0 8px 8px;padding-top:56px}
-  .cmp{grid-template-columns:minmax(0,1fr);gap:0}
-  .cmp .pane[data-side="left"]{display:none}
-  .cmp.show-left .pane[data-side="left"]{display:flex}
-  .cmp.show-left .pane[data-side="right"]{display:none}
+  .cmp{display:flex;width:200%;gap:0;transform:translateX(-50%);
+   transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
+  .cmp.show-left{transform:translateX(0)}
+  .cmp .pane{flex:0 0 50%;width:50%;min-width:0;border-radius:0}
   .sideswitch{display:flex;gap:6px;position:fixed;top:52px;left:8px;right:8px;z-index:61}
   .sideswitch button{flex:1;padding:6px;border-radius:8px;border:1px solid #ececf1;background:#fff;font-size:12px;
    font-family:inherit;color:#7a7a86}
@@ -675,7 +676,12 @@ function paneHTML(side, hash, n) {
   const nav = imgs.length > 1
     ? `<button class="nav prev" data-side="${side}" data-d="-1">‹</button>
        <button class="nav next" data-side="${side}" data-d="1">›</button>
-       <div class="idx">${idx + 1}/${imgs.length}</div>` : "";
+       <div class="idx" data-side="${side}">${idx + 1}/${imgs.length}</div>` : "";
+  const track = imgs.length
+    ? `<div class="mtrack" data-side="${side}" style="transform:translateX(-${idx * 100}%)">
+         ${imgs.map(k => `<img src="${src(k)}" data-zoom="${src(k)}" alt="">`).join("")}
+       </div>`
+    : '<div class="p-empty" style="color:#888">无图片</div>';
 
   const t = diffParts(base ? base.title : cur.title, cur.title);
   const body = diffParts(base ? base.content : cur.content, cur.content);
@@ -711,7 +717,7 @@ function paneHTML(side, hash, n) {
 
   return slot + `
     <div class="pmedia ${imgChanged ? "changed" : ""}">
-      ${imgs[idx] ? `<img src="${src(imgs[idx])}" data-zoom="${src(imgs[idx])}" alt="">` : '<div class="p-empty" style="color:#888">无图片</div>'}
+      ${track}
       ${imgChanged ? '<div class="imgbadge">图片有更新</div>' : ""}
       ${nav}
     </div>
@@ -788,15 +794,7 @@ function renderCompare() {
   const mt = document.getElementById("m-title");
   if (mt) mt.textContent = n.title;
   document.querySelectorAll(".pmedia .nav").forEach(b => {
-    b.onclick = () => {
-      const d = Number(b.dataset.d);
-      const sl = snapOf(state.L, n), sr = snapOf(state.R, n);
-      const lenL = Math.max(1, (sl && sl.images ? sl.images.length : 1));
-      const lenR = Math.max(1, (sr && sr.images ? sr.images.length : 1));
-      state.imgL = (state.imgL + d + lenL) % lenL;
-      state.imgR = (state.imgR + d + lenR) % lenR;
-      renderCompare();
-    };
+    b.onclick = () => stepImage(Number(b.dataset.d));
   });
   if (isMobile()) {
     // 图片上左右滑：切换图片
@@ -1005,9 +1003,20 @@ function stepImage(d) {
   const lenL = Math.max(1, (sl && sl.images ? sl.images.length : 1));
   const lenR = Math.max(1, (sr && sr.images ? sr.images.length : 1));
   if (lenL <= 1 && lenR <= 1) return;
+
   state.imgL = (state.imgL + d + lenL) % lenL;
   state.imgR = (state.imgR + d + lenR) % lenR;
-  renderCompare();
+
+  // 只做位移，不重建 DOM，才有滑动过渡
+  document.querySelectorAll(".mtrack").forEach(t => {
+    const left = t.dataset.side === "left";
+    t.style.transform = "translateX(-" + ((left ? state.imgL : state.imgR) * 100) + "%)";
+  });
+  document.querySelectorAll(".pmedia .idx").forEach(el => {
+    const left = el.dataset.side === "left";
+    const len = left ? lenL : lenR;
+    el.textContent = ((left ? state.imgL : state.imgR) + 1) + "/" + len;
+  });
 }
 
 // 横向滑动：左侧回调 = 向左滑，右侧回调 = 向右滑
