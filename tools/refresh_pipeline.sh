@@ -25,11 +25,6 @@ fi
 
 say() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; }
 
-notify() {
-  local subject="$1" body="$2"
-  "$HERMES" -m hermes_cli.main send --to weixin --subject "$subject" "$body" >>"$LOG" 2>&1 || true
-}
-
 run_step() {
   local name="$1"; shift
   say "STEP $name"
@@ -59,12 +54,7 @@ while [ "$attempt" -le "$MAX_TRY" ]; do
 done
 
 if [ "$ok" -ne 1 ]; then
-  tail_msg=$(tail -40 "$LOG" | tail -15)
-  notify "[小红书刷数失败]" "连续 ${MAX_TRY} 次失败，需人工检查。
-
-最后日志：
-${tail_msg}"
-  say "===== refresh FAILED, notified ====="
+  say "===== refresh FAILED after ${MAX_TRY} attempts ====="
   exit 1
 fi
 
