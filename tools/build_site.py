@@ -473,8 +473,13 @@ function snapOf(hash, n) {
 }
 function resetCommits(n) {
   const list = noteCommits(n);
-  state.R = list.length ? list[list.length - 1].hash : null;
-  state.L = list.length > 1 ? list[list.length - 2].hash : null;
+  if (!list.length) {
+    state.R = null; state.L = null;
+  } else {
+    state.R = list[list.length - 1].hash;
+    // 只有一次提交时，左右都放它，避免左侧空白
+    state.L = list.length > 1 ? list[list.length - 2].hash : state.R;
+  }
   state.imgL = 0; state.imgR = 0;
 }
 
