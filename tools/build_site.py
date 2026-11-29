@@ -1105,12 +1105,6 @@ function closeSheet() {
 }
 function openSheet(hash) {
   pendingHash = hash;
-  const n = currentNote();
-  const s = snapOf(hash, n) || {};
-  const stamp = s.lastUpdate || s.publishTime || "";
-  $("#sh-title").textContent = stamp
-    ? (s.lastUpdate ? "编辑于 " : "发布于 ") + stamp.slice(0, 16)
-    : "选择这一版的位置";
   $("#sheet").classList.add("show");
 }
 
@@ -1262,7 +1256,6 @@ HTML = """<!DOCTYPE html>
 </div>
 <div class="backdrop" id="backdrop"></div>
 <div class="sheet" id="sheet">
-  <div class="sh-t" id="sh-title"></div>
   <button id="sh-left">设为基准</button>
   <button id="sh-right">设为对比</button>
   <button class="cancel" id="sh-cancel">取消</button>
