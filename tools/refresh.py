@@ -257,9 +257,22 @@ def main():
         log("fallback to manifest list: %d" % len(notes))
 
     idx = folder_index()
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _fetch(n):
+        try:
+            pub, edit = ssr_times(n["id"], n["token"])
+            return n["id"], pub, edit
+        except Exception:
+            return n["id"], None, None
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        fetched = {nid: (pub, edit) for nid, pub, edit in ex.map(_fetch, notes)}
+    log("times fetched: %d" % len(fetched))
+
     changed = []
     for i, n in enumerate(notes, 1):
-        pub, edit = ssr_times(n["id"], n["token"])
+        pub, edit = fetched.get(n["id"], (None, None))
         key = max(pub or 0, edit or 0)
         old = manifest.get(n["id"], {})
         prev = old.get("maxTime") or 0
@@ -272,7 +285,6 @@ def main():
         manifest[n["id"]] = rec
         if is_new or (key and key != prev):
             changed.append((n, rec, is_new, key, prev))
-        time.sleep(1.2)
 
     log("CHANGED: %d / %d" % (len(changed), len(notes)))
     for n, rec, is_new, key, prev in changed:
