@@ -1042,7 +1042,7 @@ function renderTimeline() {
         const parts = Object.keys(g).filter(k => k === "文字" || k === "图片");
         if (!parts.length) return "";
         return '<span class="badge ' + st + '">' + (name[st] || st) + "</span>" +
-          parts.map(k => k + " " + g[k]).join(" · ");
+          parts.join(" · ");
       }).filter(Boolean).join("　");
       const cls = c.hash === state.L ? "in-left" : c.hash === state.R ? "in-right" : "";
       const on = (c.hash === state.L || c.hash === state.R) ? "on" : "";
