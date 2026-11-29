@@ -299,6 +299,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .ni-meta{font-size:10.5px;color:#a8a8b2;margin-top:5px;display:flex;gap:9px}
 .ni-meta .h{color:#ff2442}
 .pin{font-size:9px;background:#ffe9ec;color:#e01a37;border-radius:4px;padding:0 4px;margin-right:4px}
+.mark{font-size:9px;font-weight:700;border-radius:4px;padding:0 4px;margin-right:4px;display:inline-block;vertical-align:1px}
+.mark.new{background:#e6efff;color:#1a5fd0}
+.mark.bang{background:#ffe9ec;color:#e01a37;padding:0 5px}
 
 .main{background:#f2f2f5;padding:16px;overflow:hidden}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:100%}
@@ -631,18 +634,41 @@ function renderBCard() {
   el.title = "打开小红书主页";
   el.onclick = () => window.open(profileUrl(b), "_blank", "noopener");
 }
+/* ---------- 未读标记 ---------- */
+const SEEN_KEY = "xhs_seen_v1";
+let seen = (() => {
+  try { return JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { return null; }
+})();
+if (!seen || !seen.notes) {
+  seen = { notes: {} };
+  D.notes.forEach(n => { seen.notes[n.blogger + "/" + n.folder] = { u: n.lastUpdate || "" }; });
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+}
+function markSeen(n) {
+  if (!n) return;
+  seen.notes[n.blogger + "/" + n.folder] = { u: n.lastUpdate || "" };
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+}
+function unseenBadge(n) {
+  const rec = seen.notes[n.blogger + "/" + n.folder];
+  if (!rec) return '<span class="mark new">New</span>';
+  if ((n.lastUpdate || "") && n.lastUpdate !== rec.u) return '<span class="mark bang">!</span>';
+  return "";
+}
+
 function renderList() {
   const list = visibleNotes();
   if (!list.length) { $("#nlist").innerHTML = '<div class="tl-empty">没有笔记</div>'; return; }
   if (state.noteIdx >= list.length) state.noteIdx = 0;
   $("#nlist").innerHTML = list.map((n, i) => `
     <div class="note-item ${i === state.noteIdx ? "active" : ""}" data-i="${i}">
-      <div class="ni-times">发布 ${esc(day(n.publishTime))} · ${n.lastUpdate ? "编辑 " + esc(day(n.lastUpdate)) : "未编辑"}</div>
-      <div class="ni-title">${n.pinned ? '<span class="pin">置顶</span>' : ""}${esc(n.title)}</div>
+      <div class="ni-times">发布 ${esc(day(n.publishTime))}${n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : ""}</div>
+      <div class="ni-title">${n.pinned ? '<span class="pin">置顶</span>' : ""}${unseenBadge(n)}${esc(n.title)}</div>
       <div class="ni-meta"><span class="h">♥ ${fmt(n.likes)}</span><span>💬 ${fmt(n.commentCount)}</span></div>
     </div>`).join("");
   document.querySelectorAll(".note-item").forEach(el => el.onclick = () => {
     state.noteIdx = Number(el.dataset.i);
+    markSeen(currentNote());
     resetCommits(currentNote());
     if (isMobile()) closeDrawers();
     renderList(); renderCompare(); renderTimeline();
@@ -1190,6 +1216,7 @@ document.querySelectorAll("#sideswitch button").forEach(b => {
 
 renderBloggerSelect();
 resetCommits(currentNote());
+markSeen(currentNote());
 renderAll();
 
 $("#tlupdated").textContent = D.builtAt ? "更新于 " + D.builtAt : "";
