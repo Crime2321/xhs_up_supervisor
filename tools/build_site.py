@@ -451,8 +451,12 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
   .backdrop.show{opacity:1;pointer-events:auto}
   .mbar{display:flex;align-items:center;gap:8px;position:fixed;top:0;left:0;right:0;height:48px;z-index:62;
    background:#fff;border-bottom:1px solid #ebebef;padding:0 10px}
-  .mbar button{border:1px solid #ececf1;background:#fafafb;border-radius:8px;padding:6px 10px;font-size:12px;
-   font-family:inherit;color:#4a4a55}
+  .mbar button{display:inline-flex;align-items:center;gap:5px;border:1px solid #e2e2ea;background:#fff;
+   border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;font-family:inherit;color:#2b2b33;
+   box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05);
+   -webkit-tap-highlight-color:transparent;transition:transform .12s,background .12s}
+  .mbar button .ic{width:13px;height:13px;color:#e01a37;flex:none}
+  .mbar button:active{transform:scale(.96);background:#f6f6f9}
   .mbar .mtitle{flex:1;text-align:center;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .main{padding:0 8px 8px;padding-top:56px}
   .cmp{display:flex;width:200%;gap:0;transform:translateX(-50%);
@@ -1248,9 +1252,9 @@ HTML = """<!DOCTYPE html>
   </aside>
 </div>
 <div class="mbar">
-  <button id="m-notes">笔记</button>
+  <button id="m-notes"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>笔记</button>
   <span class="mtitle" id="m-title"></span>
-  <button id="m-log">变更</button>
+  <button id="m-log"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 4.6V8l2.4 1.4"/></svg>变更</button>
 </div>
 <div class="sideswitch" id="sideswitch">
   <button data-s="left">基准</button>
