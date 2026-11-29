@@ -425,9 +425,12 @@ const state = { blogger: "__all__", noteIdx: 0, sort: "update", filter: { start:
 
 const visibleNotes = () => {
   const list = D.notes.filter(n => state.blogger === "__all__" || n.blogger === state.blogger);
-  const key = (n) => state.sort === "update"
-    ? (n.lastUpdate || n.publishTime || "")
-    : (n.publishTime || "");
+  const key = (n) => {
+    const pub = n.publishTime || "";
+    if (state.sort === "publish") return pub;
+    const upd = n.lastUpdate || "";
+    return upd > pub ? upd : pub;
+  };
   return list.slice().sort((a, b) => String(key(b)).localeCompare(String(key(a))));
 };
 const currentNote = () => visibleNotes()[state.noteIdx];

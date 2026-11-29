@@ -123,17 +123,25 @@ def folder_index():
     return (max(nums) + 1) if nums else 1
 
 
-def export_note(nid, tok, title, pub, edit, pinned, idx):
-    folder = None
-    for f in os.listdir(BASE):
-        p = os.path.join(BASE, f, "数据", "数据.json")
-        if os.path.isfile(p):
-            try:
-                if json.load(open(p, encoding="utf-8")).get("笔记ID") == nid:
-                    folder = f
-                    break
-            except Exception:
-                pass
+def export_note(nid, tok, title, pub, edit, pinned, idx, folder_hint=""):
+    folder = folder_hint or None
+    if not folder:
+        for f in os.listdir(BASE):
+            p = os.path.join(BASE, f, "数据", "数据.json")
+            if os.path.isfile(p):
+                try:
+                    if json.load(open(p, encoding="utf-8")).get("笔记ID") == nid:
+                        folder = f
+                        break
+                except Exception:
+                    pass
+    # 先取详情，成功后才落盘，避免失败时留下空目录
+    txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
+                                        "load_all_comments": True, "limit": 100})
+    if err:
+        log("  detail error %s" % txt[:120])
+        return folder or "", False
+
     action = "update"
     if not folder:
         folder = "%02d_%s" % (idx, safe(title))
@@ -141,11 +149,6 @@ def export_note(nid, tok, title, pub, edit, pinned, idx):
     ndir = os.path.join(BASE, folder)
     for sub in ("图片", "文字", "评论", "数据"):
         os.makedirs(os.path.join(ndir, sub), exist_ok=True)
-    txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
-                                        "load_all_comments": True, "limit": 100})
-    if err:
-        log("  detail error %s" % txt[:120])
-        return folder, False
     obj = json.loads(txt)
     note = obj["data"]["note"]
     com = obj["data"]["comments"]
@@ -218,6 +221,15 @@ def export_note(nid, tok, title, pub, edit, pinned, idx):
 
 def main():
     os.makedirs(BASE, exist_ok=True)
+    # 清理历史失败留下的空目录
+    for f in list(os.listdir(BASE)):
+        p = os.path.join(BASE, f)
+        if os.path.isdir(p) and not os.listdir(p):
+            try:
+                os.rmdir(p)
+                log("removed empty dir: %s" % f)
+            except OSError:
+                pass
     call("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
                         "clientInfo": {"name": "dsh", "version": "1.0"}})
     call("notifications/initialized", None, notify=True)
@@ -257,45 +269,36 @@ def main():
         log("fallback to manifest list: %d" % len(notes))
 
     idx = folder_index()
-    from concurrent.futures import ThreadPoolExecutor
-
-    def _fetch(n):
-        try:
-            pub, edit = ssr_times(n["id"], n["token"])
-            return n["id"], pub, edit
-        except Exception:
-            return n["id"], None, None
-
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        fetched = {nid: (pub, edit) for nid, pub, edit in ex.map(_fetch, notes)}
-    log("times fetched: %d" % len(fetched))
-
     changed = []
     for i, n in enumerate(notes, 1):
-        pub, edit = fetched.get(n["id"], (None, None))
+        pub, edit = ssr_times(n["id"], n["token"])
         key = max(pub or 0, edit or 0)
         old = manifest.get(n["id"], {})
         prev = old.get("maxTime") or 0
         is_new = not old
         rec = {"title": n["title"], "token": n["token"], "pinned": n["pinned"],
                "publishTime": fmt(pub) if pub else old.get("publishTime", ""),
-               "lastUpdateTime": fmt(edit) if edit else old.get("lastUpdateTime", ""),
+               "lastUpdateTime": fmt(edit) if (pub and edit and edit > pub)
+                                 else (fmt(edit) if (not pub and edit) else ""),
                "maxTime": key or prev,
                "folder": old.get("folder", "")}
         manifest[n["id"]] = rec
         if is_new or (key and key != prev):
             changed.append((n, rec, is_new, key, prev))
+        time.sleep(1.2)
 
     log("CHANGED: %d / %d" % (len(changed), len(notes)))
     for n, rec, is_new, key, prev in changed:
         log("  %s %s  %s -> %s" % ("NEW" if is_new else "UPD", n["title"][:24],
                                    fmt(prev) if prev else "-", fmt(key)))
         folder, ok = export_note(n["id"], n["token"], n["title"], key if key else 0, key if key else 0,
-                                 n["pinned"], idx)
+                                 n["pinned"], idx, rec.get("folder", ""))
         if ok:
             rec["folder"] = folder
-            if is_new:
-                idx += 1
+            try:
+                idx = max(idx, int(folder.split("_", 1)[0]) + 1)
+            except Exception:
+                pass
 
     # rank by maxTime, keep top N for the site
     ranked = sorted(manifest.items(), key=lambda kv: kv[1].get("maxTime") or 0, reverse=True)
@@ -308,10 +311,13 @@ def main():
                                          .replace(tzinfo=TZ).timestamp() * 1000) if rec.get("publishTime") else 0,
                                      int(datetime.strptime(rec["lastUpdateTime"], "%Y-%m-%d %H:%M:%S")
                                          .replace(tzinfo=TZ).timestamp() * 1000) if rec.get("lastUpdateTime") else 0,
-                                     rec.get("pinned", False), idx)
+                                     rec.get("pinned", False), idx, rec.get("folder", ""))
             if ok:
                 rec["folder"] = folder
-                idx += 1
+                try:
+                    idx = max(idx, int(folder.split("_", 1)[0]) + 1)
+                except Exception:
+                    pass
         if rec.get("folder"):
             tracked.append({"folder": rec["folder"], "rank": rank, "id": nid, "title": rec["title"],
                             "pinned": rec.get("pinned", False),
