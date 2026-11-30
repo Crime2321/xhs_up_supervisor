@@ -454,7 +454,15 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .fbtn .x{color:#b8b8c0;font-size:13px}
 .tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0}
 .charts{flex:1 1 50%;min-height:230px;border-top:1px solid #f0f0f4;padding:13px 14px 16px;
- display:flex;flex-direction:column;justify-content:center;background:#fff;overflow:hidden}
+ display:flex;flex-direction:column;justify-content:center;background:#fff;overflow:hidden;position:relative}
+.ch-tip{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .1s;
+ background:#fff;border:1px solid #ececf1;border-radius:9px;padding:8px 11px;
+ box-shadow:0 6px 20px rgba(0,0,0,.1);z-index:5;white-space:nowrap}
+.ch-tip.show{opacity:1}
+.tip-t{font-size:10.5px;color:#9a9aa6;margin-bottom:4px}
+.tip-v{font-size:11.5px;color:#33333a;display:flex;align-items:center;gap:5px}
+.tip-v i{width:7px;height:7px;border-radius:50%;background:#e01a37;display:inline-block}
+.tip-v b{font-weight:650;color:#1d1d1f;margin-left:2px}
 .ch-t{font-size:11px;color:#9c9ca8;margin-bottom:10px;letter-spacing:.2px}
 .ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:12px;min-width:0}
 .ch-row:last-child{margin-bottom:0}
@@ -1170,28 +1178,48 @@ function renderCharts() {
     box.innerHTML = head + '<div class="ch-empty">数据点不足，等待后续抓取</div>';
     return;
   }
-  const rows = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label, key]) => {
-    const vals = hist.map(h => Number(h[key]) || 0);
+  const series = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label, key]) => ({
+    label, vals: hist.map(h => Number(h[key]) || 0), times: hist.map(h => h.t || "")
+  }));
+  const rows = series.map(({ label, vals }) => {
     const min = Math.min(...vals), max = Math.max(...vals);
-    const span = Math.max(1, max - min);
+    // 幅度太小时按最大值 8% 铺开，避免 1-2 个单位的波动画成大起大落
+    const span = Math.max(1, max - min, max * 0.08);
+    const pad = (span - (max - min)) / 2;
     const px = i => vals.length > 1 ? (i / (vals.length - 1)) * 100 : 50;
-    const py = v => 26 - ((v - min) / span) * 22 - 2;
+    const py = v => 26 - ((v - min + pad) / span) * 22 - 2;
     const pts = vals.map((v, i) => px(i).toFixed(2) + "," + py(v).toFixed(2)).join(" ");
     const dot = vals.length === 1
       ? `<circle cx="${px(0).toFixed(2)}" cy="${py(vals[0]).toFixed(2)}" r="1.6" fill="#e01a37"/>`
       : "";
-    const area = `0,26 ${pts} 100,26`;
-    const hits = hist.map((h, i) =>
-      `<rect x="${(px(i) - 2.5).toFixed(2)}" y="0" width="5" height="26" fill="transparent">` +
-      `<title>${esc(h.t)} · ${label} ${vals[i]}</title></rect>`).join("");
     return `<div class="ch-row"><span class="ch-lab">${label}</span>` +
       `<svg class="ch-svg" viewBox="0 0 100 26" preserveAspectRatio="none">` +
-      `<polygon points="${area}" fill="rgba(224,26,55,.07)"/>` +
       `<polyline points="${pts}" fill="none" stroke="#e01a37" stroke-width="1.4" ` +
-      `stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${dot}${hits}</svg>` +
-      `<span class="ch-val">${vals[vals.length - 1]}</span></div>`;
+      `stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${dot}</svg></div>`;
   }).join("");
-  box.innerHTML = head + rows;
+  box.innerHTML = head + rows + '<div class="ch-tip" id="chtip"></div>';
+
+  const tip = $("#chtip");
+  box.querySelectorAll(".ch-svg").forEach((svg, si) => {
+    const s = series[si];
+    svg.addEventListener("mousemove", (e) => {
+      const r = svg.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
+      const idx = Math.round(ratio * (s.vals.length - 1));
+      tip.innerHTML = '<div class="tip-t">' + esc(s.times[idx]) + "</div>" +
+        '<div class="tip-v"><i></i>' + s.label + " <b>" + s.vals[idx] + "</b></div>";
+      tip.classList.add("show");
+      const br = box.getBoundingClientRect();
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      let x = e.clientX - br.left + 14;
+      let y = e.clientY - br.top + 14;
+      if (x + tw > br.width - 8) x = e.clientX - br.left - tw - 14;
+      if (y + th > br.height - 8) y = br.height - th - 8;
+      tip.style.left = Math.max(4, x) + "px";
+      tip.style.top = Math.max(4, y) + "px";
+    });
+    svg.addEventListener("mouseleave", () => tip.classList.remove("show"));
+  });
 }
 
 function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); }
