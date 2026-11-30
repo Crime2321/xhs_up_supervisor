@@ -145,10 +145,12 @@ if os.path.isdir(DATA_ROOT):
             continue
         info = parse_info(read(os.path.join(bdir, "博主信息.md")))
         info["name"] = bname
-        av = os.path.join(ROOT, "site", "avatar.png")
+        av = os.path.join(ROOT, "site", "avatar_%s.png" % bname)
+        if not os.path.isfile(av):
+            av = os.path.join(ROOT, "site", "avatar.png")
         if os.path.isfile(av):
             with open(av, "rb") as fh:
-                info["avatar"] = pool_bytes(fh.read(), "avatar.png")
+                info["avatar"] = pool_bytes(fh.read(), os.path.basename(av))
         bloggers.append(info)
         for n in load_notes(bdir):
             n["blogger"] = bname
