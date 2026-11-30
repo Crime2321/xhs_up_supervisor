@@ -454,7 +454,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .fbtn .x{color:#b8b8c0;font-size:13px}
 .tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0;overscroll-behavior:contain}
 .charts{flex:1 1 50%;min-height:230px;border-top:1px solid #f0f0f4;padding:13px 14px 16px;
- display:flex;flex-direction:column;justify-content:center;background:#fff;overflow:hidden;position:relative}
+ display:flex;flex-direction:column;background:#fff;overflow:hidden;position:relative}
 .ch-tip{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .12s;
  will-change:transform;background:#fff;border:1px solid #ececf1;border-radius:9px;padding:8px 11px;
  box-shadow:0 6px 20px rgba(0,0,0,.1);z-index:5;white-space:nowrap}
@@ -463,7 +463,8 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .tip-v{font-size:11.5px;color:#33333a;display:flex;align-items:center;gap:5px}
 .tip-v i{width:7px;height:7px;border-radius:50%;background:#e01a37;display:inline-block}
 .tip-v b{font-weight:650;color:#1d1d1f;margin-left:2px}
-.ch-t{font-size:11px;color:#9c9ca8;margin-bottom:10px;letter-spacing:.2px}
+.ch-t{font-size:13px;font-weight:650;color:#1d1d1f;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.charts .fbtn{margin:0 0 9px}
 .ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:12px;min-width:0}
 .ch-row:last-child{margin-bottom:0}
 .ch-lab{font-size:11px;color:#a8a8b4;flex:none;width:13px;text-align:center}
@@ -587,6 +588,7 @@ const day = (s) => (s || "").slice(0, 10) || "—";
 const src = (k) => D.pool[k] || "";
 
 const state = { blogger: "", noteIdx: 0, sort: "update", filter: { start: null, end: null },
+                chartRange: null, calTarget: "tl",
   cal: { y: null, m: null, start: null, end: null }, L: null, R: null, imgL: 0, imgR: 0 };
 
 const visibleNotes = () => {
@@ -1213,6 +1215,42 @@ function bucketize(hist, bh) {
   return [...map.values()].sort((a, b) => String(a.t).localeCompare(String(b.t)));
 }
 
+function chartRangeMs() {
+  const now = Date.now();
+  const r = state.chartRange || {};
+  const end = r.end ? r.end.getTime() + 86400000 - 1 : now;
+  const start = r.start ? r.start.getTime() : now - 86400000;
+  return [start, end];
+}
+
+function bucketTimeMs(label) {
+  // "2026-11-30 15:00" 或 "2026-11-30"
+  const s = String(label).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (!m) return NaN;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+                  Number(m[4] || 0), Number(m[5] || 0)).getTime();
+}
+
+function fmtDay(d) {
+  if (!(d instanceof Date)) return "";
+  const p = x => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function ymdDate(s) {
+  const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+function bindChartFilter() {
+  const b = $("#cfbtn"), x = $("#cfclear");
+  if (b) b.onclick = (e) => { e.stopPropagation(); openCal("chart", b); };
+  if (x) x.onclick = (e) => {
+    e.stopPropagation();
+    state.chartRange = null;
+    renderCharts();
+  };
+}
+
 function renderCharts() {
   const box = $("#charts");
   if (!box) return;
@@ -1224,14 +1262,32 @@ function renderCharts() {
     return;
   }
   const bh = chartBucketHours(n || {});
-  const hist = bucketize(raw, bh);
-  const series = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label, key]) => ({
-    label, vals: hist.map(h => Number(h[key]) || 0), times: hist.map(h => h.t || "")
+  const all = bucketize(raw, bh);
+  const [rs, re] = chartRangeMs();
+  const hist = all.filter(p => {
+    const t = bucketTimeMs(p.t);
+    return t >= rs && t <= re;
+  });
+  const label = (state.chartRange && state.chartRange.start)
+    ? (fmtDay(state.chartRange.start) === fmtDay(state.chartRange.end || state.chartRange.start)
+        ? fmtDay(state.chartRange.start)
+        : fmtDay(state.chartRange.start) + " ~ " + fmtDay(state.chartRange.end || state.chartRange.start))
+    : "近 24 小时";
+  const btn = '<button class="fbtn" id="cfbtn"><span class="lbl" id="cflbl">' + esc(label) +
+    '</span><span class="x" id="cfclear">' + (state.chartRange ? "×" : "") + "</span></button>";
+  if (!hist.length) {
+    box.innerHTML = head + btn + '<div class="ch-empty">该时间段内没有数据</div>';
+    bindChartFilter();
+    return;
+  }
+  const series = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label2, key]) => ({
+    label: label2, vals: hist.map(h => Number(h[key]) || 0), times: hist.map(h => h.t || "")
   }));
 
-  box.innerHTML = head + series.map(s =>
+  box.innerHTML = head + btn + series.map(s =>
     '<div class="ch-row"><span class="ch-lab">' + s.label + '</span>' +
     '<svg class="ch-svg"></svg></div>').join("") + '<div class="ch-tip" id="chtip"></div>';
+  bindChartFilter();
 
   const tip = $("#chtip");
   let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
@@ -1366,25 +1422,61 @@ function renderCal() {
     if (nm < 0) { nm = 11; ny--; } if (nm > 11) { nm = 0; ny++; }
     state.cal.m = nm; state.cal.y = ny; renderCal();
   });
-  $("#calbody").querySelectorAll(".cal-day:not(.out)").forEach(el => el.onclick = () => {
+  $("#calbody").querySelectorAll(".cal-day:not(.out)").forEach(el => el.onclick = (ev) => {
+    ev.stopPropagation();
     const s = el.dataset.day;
-    if (!state.cal.start || state.cal.end) { state.cal.start = s; state.cal.end = null; }
-    else if (s < state.cal.start) { state.cal.end = state.cal.start; state.cal.start = s; }
+    if (!state.cal.start || state.cal.end) {
+      state.cal.start = s;
+      state.cal.end = null;
+      renderCal();
+      return;      // 选完第一天保持打开，等第二天
+    }
+    if (s < state.cal.start) { state.cal.end = state.cal.start; state.cal.start = s; }
     else { state.cal.end = s; }
     renderCal();
+    applyCal();    // 选完第二天才应用并关闭
   });
   $("#calhint").textContent = state.cal.start
-    ? (state.cal.end && state.cal.end !== state.cal.start ? state.cal.start + " ~ " + state.cal.end : state.cal.start)
-    : "点一天选中，再点一天选范围";
+    ? (state.cal.end && state.cal.end !== state.cal.start
+        ? state.cal.start + " ~ " + state.cal.end
+        : state.cal.start + " 起")
+    : "";
 }
-function openCal() {
-  if (!state.cal.y) { const d = new Date(); state.cal.y = d.getFullYear(); state.cal.m = d.getMonth();
-    state.cal.start = state.filter.start; state.cal.end = state.filter.end; }
+
+function applyCal() {
+  if (state.calTarget === "chart") {
+    const s = state.cal.start, e2 = state.cal.end || state.cal.start;
+    state.chartRange = s ? { start: ymdDate(s), end: ymdDate(e2) } : null;
+    $("#calpop").classList.remove("show");
+    renderCharts();
+  } else {
+    state.filter.start = state.cal.start;
+    state.filter.end = state.cal.end || state.cal.start;
+    $("#calpop").classList.remove("show");
+    renderTimeline();
+  }
+}
+
+function openCal(target, anchor) {
+  state.calTarget = target || "tl";
+  const d = new Date();
+  state.cal.y = d.getFullYear();
+  state.cal.m = d.getMonth();
+  if (state.calTarget === "chart") {
+    const r = state.chartRange || {};
+    state.cal.start = r.start ? fmtDay(r.start) : null;
+    state.cal.end = r.end ? fmtDay(r.end) : null;
+  } else {
+    state.cal.start = state.filter.start;
+    state.cal.end = state.filter.end;
+  }
   renderCal();
-  const pop = $("#calpop"), r = $("#fbtn").getBoundingClientRect();
+  const pop = $("#calpop");
+  const el = anchor || $("#fbtn");
+  const r = el.getBoundingClientRect();
   pop.classList.add("show");
   pop.style.left = Math.max(8, Math.min(r.left - 30, window.innerWidth - 270)) + "px";
-  pop.style.top = (r.bottom + 6) + "px";
+  pop.style.top = Math.min(r.bottom + 6, window.innerHeight - 390) + "px";
 }
 
 /* ---------- 移动端交互 ---------- */
@@ -1516,15 +1608,14 @@ document.addEventListener("click", (e) => {
 document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
   state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
 });
-$("#fbtn").onclick = (e) => { e.stopPropagation(); openCal(); };
+$("#fbtn").onclick = (e) => { e.stopPropagation(); openCal("tl", e.currentTarget); };
 $("#fclear").onclick = (e) => { e.stopPropagation(); state.filter.start = null; state.filter.end = null; renderTimeline(); };
-$("#calapply").onclick = () => {
-  state.filter.start = state.cal.start; state.filter.end = state.cal.end || state.cal.start;
-  $("#calpop").classList.remove("show"); renderTimeline();
-};
+$("#calapply").onclick = () => applyCal();
 $("#calclear").onclick = () => {
-  state.cal.start = null; state.cal.end = null; state.filter.start = null; state.filter.end = null;
-  $("#calpop").classList.remove("show"); renderTimeline();
+  state.cal.start = null; state.cal.end = null;
+  if (state.calTarget === "chart") { state.chartRange = null; renderCharts(); }
+  else { state.filter.start = null; state.filter.end = null; renderTimeline(); }
+  $("#calpop").classList.remove("show");
 };
 document.addEventListener("click", (e) => {
   const pop = $("#calpop");
