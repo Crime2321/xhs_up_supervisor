@@ -452,13 +452,17 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .fbtn.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37}
 .fbtn .lbl{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fbtn .x{color:#b8b8c0;font-size:13px}
-.tl-body{padding:12px 12px 40px;overflow-y:auto;flex:1;min-height:0}
-.charts{flex:none;border-top:1px solid #f2f2f5;padding:9px 12px 12px;background:#fff}
-.ch-t{font-size:10.5px;color:#a0a0ac;margin-bottom:7px}
-.ch-row{display:flex;align-items:center;gap:7px;margin-bottom:5px}
-.ch-lab{font-size:10px;color:#b4b4be;flex:none;width:11px}
-.ch-svg{flex:1;height:26px;display:block;overflow:visible}
-.ch-empty{font-size:11px;color:#bcbcc6;padding:4px 0}
+.tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0}
+.charts{flex:1 1 50%;min-height:230px;border-top:1px solid #f0f0f4;padding:13px 14px 16px;
+ display:flex;flex-direction:column;justify-content:center;background:#fff;overflow:hidden}
+.ch-t{font-size:11px;color:#9c9ca8;margin-bottom:10px;letter-spacing:.2px}
+.ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:12px;min-width:0}
+.ch-row:last-child{margin-bottom:0}
+.ch-lab{font-size:11px;color:#a8a8b4;flex:none;width:13px;text-align:center}
+.ch-svg{flex:1 1 0;min-width:0;width:auto;height:100%;display:block}
+.ch-val{flex:none;font-size:10.5px;color:#8a8a96;min-width:34px;text-align:right;
+ font-variant-numeric:tabular-nums}
+.ch-empty{font-size:11.5px;color:#bcbcc6;padding:6px 0}
 .day{font-size:10.5px;color:#a8a8b2;font-weight:600;margin:10px 0 7px;display:flex;align-items:center;gap:7px}
 .day:first-child{margin-top:0}
 .day::after{content:"";flex:1;height:1px;background:#f2f2f5}
@@ -1173,13 +1177,19 @@ function renderCharts() {
     const px = i => vals.length > 1 ? (i / (vals.length - 1)) * 100 : 50;
     const py = v => 26 - ((v - min) / span) * 22 - 2;
     const pts = vals.map((v, i) => px(i).toFixed(2) + "," + py(v).toFixed(2)).join(" ");
-    const dots = hist.map((h, i) =>
-      `<circle cx="${px(i).toFixed(2)}" cy="${py(vals[i]).toFixed(2)}" r="2.4" fill="#e01a37">` +
-      `<title>${esc(h.t)} · ${label} ${vals[i]}</title></circle>`).join("");
+    const dot = vals.length === 1
+      ? `<circle cx="${px(0).toFixed(2)}" cy="${py(vals[0]).toFixed(2)}" r="1.6" fill="#e01a37"/>`
+      : "";
+    const area = `0,26 ${pts} 100,26`;
+    const hits = hist.map((h, i) =>
+      `<rect x="${(px(i) - 2.5).toFixed(2)}" y="0" width="5" height="26" fill="transparent">` +
+      `<title>${esc(h.t)} · ${label} ${vals[i]}</title></rect>`).join("");
     return `<div class="ch-row"><span class="ch-lab">${label}</span>` +
       `<svg class="ch-svg" viewBox="0 0 100 26" preserveAspectRatio="none">` +
-      `<polyline points="${pts}" fill="none" stroke="#e01a37" stroke-width="1.2" ` +
-      `stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${dots}</svg></div>`;
+      `<polygon points="${area}" fill="rgba(224,26,55,.07)"/>` +
+      `<polyline points="${pts}" fill="none" stroke="#e01a37" stroke-width="1.4" ` +
+      `stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${dot}${hits}</svg>` +
+      `<span class="ch-val">${vals[vals.length - 1]}</span></div>`;
   }).join("");
   box.innerHTML = head + rows;
 }
