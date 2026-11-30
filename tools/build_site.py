@@ -392,7 +392,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .diffchip.has{background:#dafbe1;border-color:#a7e3b8;color:#116329;font-weight:600}
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
-.pmedia{position:relative;height:58vh;min-height:320px;max-height:780px;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.pmedia{position:relative;width:100%;aspect-ratio:3/4;max-height:820px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 .mtrack{display:flex;width:100%;height:100%;transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
 .mtrack img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
 .pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
@@ -408,6 +408,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .p-author img{width:26px;height:26px;border-radius:50%;object-fit:cover}
 .p-author .nm{font-size:11.5px;font-weight:600;color:#3a3a44}
 .p-title{font-size:16px;line-height:1.5;font-weight:700;margin:0 0 9px}
+.p-title a{color:inherit;text-decoration:none}
+.p-title a:hover{color:#e01a37;text-decoration:underline}
 .p-text{font-size:13px;line-height:1.8;white-space:pre-wrap;word-break:break-word;color:#2b2b2f}
 .p-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .p-tag{font-size:11.5px;color:#13386c}
@@ -546,7 +548,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
   .sideswitch button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
   .main{padding-top:92px}
   .pmedia,.pinfo{touch-action:pan-y}
-  .pmedia{height:48vh;min-height:260px;max-height:620px}
+  .pmedia{max-height:62vh}
   .pinfo{padding:14px 14px 30px}
 }
 """
@@ -861,7 +863,7 @@ function paneHTML(side, hash, n) {
     <div class="pinfo">
       <div class="p-author">${(bloggerOf(n).avatar) ? `<img src="${src(bloggerOf(n).avatar)}" alt="">` : ""}
         <span class="nm">${esc(cur.author || n.author)}</span></div>
-      <h2 class="p-title">${renderParts(t[side], side)}</h2>
+      <h2 class="p-title"><a href="${esc(n.url || "#")}" target="_blank" rel="noopener">${renderParts(t[side], side)}</a></h2>
       <div class="p-text">${renderParts(body[side], side)}</div>
       <div class="p-tags">${tagsHtml}</div>
       <div class="p-stats">
@@ -1106,11 +1108,6 @@ function commitTime(c, n) {
 
 function renderTimeline() {
   const n = currentNote();
-  const link = $("#tllink");
-  if (link) {
-    if (n && n.url) { link.href = n.url; link.style.display = ""; }
-    else { link.style.display = "none"; }
-  }
   const all = noteCommits(n);
   const list = all.filter(c => inRange(commitTime(c, n).slice(0, 10)));
   $("#flbl").textContent = !state.filter.start ? "全部时间"
@@ -1390,7 +1387,6 @@ HTML = """<!DOCTYPE html>
   <aside class="tl">
     <div class="tl-head">
       <div class="tl-topline">
-        <a class="tl-link" id="tllink" href="#" target="_blank" rel="noopener">在小红书打开 ↗</a>
         <span class="tl-updated" id="tlupdated"></span>
       </div>
       <div class="tl-h"><span class="dot"></span>抓取记录</div>
