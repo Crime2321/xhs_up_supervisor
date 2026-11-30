@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把本轮的变更详情推送到微信，失败重试并进入待发队列。
+"""把本轮的变更详情推到微信（Markdown），失败重试并进入待发队列。
 
 读取 /tmp/refresh_result.json（refresh.py 写入），有变化时才发。
 每次运行先尝试把待发队列里的消息补发出去。
@@ -24,16 +24,17 @@ dry = "--dry-run" in sys.argv
 def render(data):
     details = data.get("details") or []
     blogger = data.get("博主") or ""
-    lines = ["【%s】%d 篇有更新" % (blogger or "刷数", len(details)), ""]
+    lines = ["**【%s】%d 篇有更新**" % (blogger or "刷数", len(details)), ""]
     for i, x in enumerate(details, 1):
-        title = x.get("title") or "(无标题)"
-        pub = (x.get("publishTime") or "")[:10]
-        at = (x.get("at") or "")[:16]
-        lines.append("%d) %s" % (i, title))
-        lines.append("   改动：" + "、".join(x.get("changes") or []))
-        lines.append("   发布 %s · 检测于 %s" % (pub or "—", at))
+        title = (x.get("title") or "(无标题)").strip()
+        url = x.get("url") or ""
+        head = "[%s](%s)" % (title, url) if url else title
+        changes = "、".join(x.get("changes") or [])
+        lines.append("%d. %s" % (i, head))
+        if changes:
+            lines.append("   - 改动：%s" % changes)
         lines.append("")
-    lines.append(URL)
+    lines.append("[查看网页](%s)" % URL)
     return "\n".join(lines).strip()
 
 
@@ -44,7 +45,7 @@ def send(msg):
         if delay:
             time.sleep(delay)
         r = subprocess.run([HERMES, "-m", "hermes_cli.main", "send",
-                            "--to", "weixin", "--subject", "小红书更新", msg],
+                            "--to", "weixin", msg],
                            capture_output=True, text=True)
         last = ((r.stdout or "") + (r.stderr or "")).strip()
         if r.returncode == 0 and "send failed" not in last.lower():

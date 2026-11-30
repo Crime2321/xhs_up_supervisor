@@ -418,6 +418,7 @@ def main():
         }
         details.append({"title": meta.get("标题") or n["title"],
                         "folder": new_folder,
+                        "url": meta.get("链接", ""),
                         "changes": changes,
                         "publishTime": meta.get("发布时间", ""),
                         "at": meta.get("抓取时间", "")})
