@@ -1428,6 +1428,45 @@ function renderCharts() {
   });
 }
 
+function attachNoteSwipe() {
+  const main = document.querySelector(".main");
+  if (!main) return;
+  let sy = 0, sx = 0, st = 0, active = false;
+
+  main.addEventListener("touchstart", (e) => {
+    if (!isMobile() || e.touches.length !== 1) return;
+    if (document.body.classList.contains("drawer-open")) return;
+    sy = e.touches[0].clientY;
+    sx = e.touches[0].clientX;
+    st = Date.now();
+    active = true;
+  }, { passive: true });
+
+  main.addEventListener("touchend", (e) => {
+    if (!active) return;
+    active = false;
+    const t = e.changedTouches[0];
+    const dy = t.clientY - sy, dx = t.clientX - sx;
+    if (Date.now() - st > 500) return;                    // 慢滑不切换
+    if (Math.abs(dy) < 90 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
+
+    // 仅当内容已滚到边界时才切换，避免与滚动冲突
+    const pane = document.querySelector(".pane");
+    const atTop = pane ? pane.scrollTop <= 2 : true;
+    const atBottom = pane ? pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2 : true;
+    if (dy < 0 && !atBottom) return;                       // 上滑 → 下一篇（要求已到底）
+    if (dy > 0 && !atTop) return;                          // 下滑 → 上一篇（要求已到顶）
+
+    const list = visibleNotes();
+    const next = state.noteIdx + (dy < 0 ? 1 : -1);
+    if (next < 0 || next >= list.length) return;
+    state.noteIdx = next;
+    markSeen(currentNote());
+    resetCommits(currentNote());
+    renderList(); renderCompare(); renderTimeline();
+  }, { passive: true });
+}
+
 function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); }
 
 /* ---------- calendar ---------- */
@@ -1653,6 +1692,7 @@ document.querySelectorAll("#sideswitch button").forEach(b => {
 
 state.blogger = (blogHist()[0]) || (D.bloggers[0] || {}).name || "";
 if ($("#bq")) $("#bq").value = state.blogger;
+attachNoteSwipe();
 resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
 renderAll();
