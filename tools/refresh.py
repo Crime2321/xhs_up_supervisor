@@ -375,7 +375,7 @@ def main():
     data_only = []     # 只有赞藏评变化
     hist_added = 0     # 数据没变但补了历史点
 
-    # ---- 按发布天数分片：≤5 天每小时，5-10 天每 6 小时，>10 天每天 ----
+    # ---- 按发布天数分片：≤5 天每 2 小时；5-10 天每 12 小时；>10 天不再监控 ----
     tier = 1
     if "--tier" in sys.argv:
         try:
@@ -398,7 +398,7 @@ def main():
     elif tier == 2:
         selected = [n for n in notes if 5 < age_days(manifest.get(n["id"], {})) <= 10]
     else:
-        selected = [n for n in notes if age_days(manifest.get(n["id"], {})) > 10]
+        selected = []          # 10 天以上的笔记不再监控
     log("tier %d: checking %d / %d notes" % (tier, len(selected), len(notes)))
 
     for n in selected:

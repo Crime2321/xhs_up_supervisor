@@ -1,6 +1,6 @@
 ---
 name: xhs-refresh
-description: 小红书笔记监控与刷数流水线：增量比对编辑时间、更新笔记内容、重建可视化网页、发布并推送。当需要刷新数据、排查刷数失败、调整刷新逻辑或修改定时任务时使用。
+description: 小红书笔记监控与刷数流水线：按内容指纹增量抓取、重建可视化网页、发布并推送。当需要刷新数据、排查刷数失败、调整刷新逻辑或修改定时任务时使用。
 whenToUse: 用户要求刷新小红书笔记数据、查看刷数结果、修改抓取/构建/发布逻辑，或处理刷数失败告警。
 ---
 
@@ -8,76 +8,90 @@ whenToUse: 用户要求刷新小红书笔记数据、查看刷数结果、修改
 
 ## 这套流程是什么
 
-服务器 `/home/ubuntu/xhs_up_supervisor` 上每小时运行一次，做四件事：
+服务器 `/home/ubuntu/xhs_up_supervisor` 上由 **Hermes 定时任务**驱动，每次做四件事：
 
-1. 拉取博主全部笔记的 `max(发布时间, 编辑时间)`，与 `data/夯夯挖宝/笔记时间清单.json` 比对，找出**新增**或**时间变化**的笔记
-2. 只重新抓取这些笔记的正文、图片、评论，写回对应目录（已有目录按 `笔记ID` 匹配复用，不依赖标题）
-3. 用 `tools/build_site.py` 重建 `site/index.html`（单文件，图片以 base64 内嵌、按内容哈希去重）
-4. `publish.sh` 同步到 `/var/www/xhs`，再提交并推送 git
+1. 用 MCP 拉博主笔记列表，按**发布天数**筛出本轮要检查的笔记
+2. 逐篇轻量抓取，用 `标题 + 正文 + 图片对象ID` 计算内容指纹，与 `data/夯夯挖宝/笔记时间清单.json` 比对
+3. 指纹变了 → 完整抓取（正文/图片/数据/历史），写回目录；只有赞藏评变了 → 只更新数据与历史
+4. 有变化时：提交数据 → 重建 `site/index.html` → 发布到 `/var/www/xhs` → 提交页面 → 推送 git
+   内容变化推微信，仅数据变化静默
 
-失败的告警走 Hermes 的微信通道。
+## 分层（按发布天数，不再是固定排名）
+
+| 发布天数 | 频率 | Hermes 任务 |
+|---|---|---|
+| ≤ 5 天 | 每 2 小时 | 小红书刷数·近期5天 |
+| 5–10 天 | 每 12 小时 | 小红书刷数·中期5-10天 |
+| > 10 天 | **不再监控** | — |
+
+笔记会随发布天数自动降级；超过 10 天后不再进入任何一轮检查。
+
+## 数据曲线粒度
+
+`append_history()` 每次检查都补点，粒度随笔记年龄变化：
+
+- ≤5 天：1 小时一格（整点对齐）
+- 5–10 天：6 小时一格（对齐 00/06/12/18）
+- >10 天：1 天一格（对齐 00:00）
+
+页面渲染时按**所选日期区间内出现的最粗粒度**决定横轴（优先级 天 > 6 小时 > 小时），避免浪费已记录的数据。
 
 ## 入口
 
 | 用途 | 命令 |
 |---|---|
-| 完整流水线（含重试与告警） | `/home/ubuntu/xhs_up_supervisor/tools/refresh_pipeline.sh` |
-| 只刷数据 | `python3 tools/refresh.py` |
+| 完整流水线（含重试与告警） | `tools/refresh_pipeline.sh <tier>` |
+| 只刷数据 | `python3 tools/refresh.py --tier {1,2}` |
 | 只重建页面 | `python3 tools/build_site.py` |
 | 只发布 | `sudo ./publish.sh` |
-| 只同步标题 | `python3 tools/sync_titles.py` |
+| 推送变更（含队列补发） | `python3 tools/notify_changes.py [--dry-run]` |
 | 看日志 | `tail -f logs/refresh.log` |
 
 ## 定时任务
 
-`crontab -l` 中应有一条：
+由 Hermes 管理（不再使用系统 crontab）：
 
-```
-0 * * * * /bin/bash /home/ubuntu/xhs_up_supervisor/tools/refresh_pipeline.sh
+```bash
+hermes cron list
+# 0 */2 * * *      xhs_tier1.sh   近期 5 天
+# 15 */12 * * *    xhs_tier2.sh   中期 5-10 天
 ```
 
-脚本内部用 `flock` 防止重叠执行。
+脚本入口 `~/.hermes/scripts/xhs_tier{,1,2}.sh`，内部带 0–10/30 分钟随机抖动，并用 `flock` 防止重叠。
 
 ## 判断是否真的有更新
 
-关键字段语义（容易踩坑）：
-
-- `time`：发布时间
-- `lastUpdateTime`：内容最后一次保存时间，**可能早于发布时间**（作者先写完存草稿、之后才发布）
-- 只有 `lastUpdateTime > time` 才算“发布后编辑过”
-
-所以 `最近编辑` 字段只在真正编辑后才写值，否则为空；`内容保存时间` 保留原始值。
-
-“最近更新时间”统一取 `max(发布时间, 编辑时间)`，页面右侧变更记录的分组与筛选也用这个口径。
+- 只能靠**内容指纹**：MCP 返回的笔记对象不含 `lastUpdateTime`，编辑时间不可得
+- 指纹 = `sha1(标题 + \0 + 正文 + \0 + 图片对象ID序列)`
+- 图片对象ID 取文件名部分（去掉 `?query` 和 `!format`），CDN 地址里的时间签名不能参与哈希
+- `变更时间` 记录内容真正变化的时刻，用于侧栏「抓取」标记与排序，不代表作者编辑时间
 
 ## 数据与构建约定
 
-- 笔记唯一标识是 `笔记ID`（noteId），目录名 `NN_标题` 只是人类可读的别名；标题变化不会改目录名，避免打断 git 历史
-- 右侧变更记录只收录**图片或文本**发生变化的提交，纯数字或纯评论变化不显示
+- 笔记唯一标识是 `笔记ID`（noteId），目录名 `NN_标题` 只是别名；标题变化不改目录名，避免打断 git 历史
+- 评论不再抓取、不展示、不参与对比
+- `分享数` 不再记录
+- 右侧「抓取记录」只收录标题/正文/标签/图片有变化的提交；纯数据或纯评论变化不显示
+- 赞藏评历史存于每篇的 `数据/历史.json`
 - 站点受 HTTP Basic Auth 保护（`/etc/nginx/.htpasswd`，用户名 `xhs`）
 
-## 抓取时间的可靠做法
+## 推送
 
-笔记时间只能从**手机 UA 请求 SSR 页**得到：
-
-```bash
-curl -A "Mozilla/5.0 (iPhone; ...)" \
-  "https://www.xiaohongshu.com/discovery/item/<noteId>?xsec_token=<token>&xsec_source=app_share"
-```
-
-页面里没有可解析的完整 `__INITIAL_STATE__`（含 `undefined` 字面量），必须用**括号配对**截取目标 `noteId` 所在的对象再解析，**不要**用正则取第一个 `lastUpdateTime`——页面里还有推荐位笔记。
+- 微信推送为 Markdown，标题链接到小红书原文
+- 失败会重试一次，仍失败则入队 `logs/notify_outbox.json`，下轮任务开头补发（每次最多 3 条）
+- iLink 通道偶发 `ret=-2 prepare failed`，与发送频率无关；失败不影响数据，只影响通知
 
 ## 失败排查顺序
 
 1. `tail -50 logs/refresh.log` 看哪一步失败
 2. MCP 是否存活：`curl -s http://127.0.0.1:18060/health`
-3. 登录态是否失效：`python3 /tmp/mcp_probe.py`，未登录需扫码
-4. 时间抓取为空：多为限流，退避重试即可
-5. 推送微信：`python3 -m hermes_cli.main send --to weixin "test"`（venv 在 `~/.hermes/hermes-agent/venv`）
+3. 登录态：`check_login_status`，未登录会导致主页只返回十几篇（游客视角）
+4. 微信：`hermes send --to weixin "test"`（venv 在 `~/.hermes/hermes-agent/venv`）
 
 ## 不要做的事
 
-- 不要用正则从 SSR 页首个匹配处取时间
+- 不要用原标题/编辑时间判断更新，接口已不提供
 - 不要按标题匹配笔记目录
-- 不要把纯数字变化算作“有更新”
+- 不要把纯数字变化算作内容更新
 - 不要在刷数期间重启 `xiaohongshu-mcp` 容器，会打断登录会话
+- 不要删除 10 天以上笔记的目录——只是停止监控，历史数据要保留
