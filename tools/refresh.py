@@ -225,10 +225,10 @@ def bucket_hours_for(note):
     except Exception:
         age = 0.0
     if age <= 5:
-        return 1
+        return 2          # 5 天内每 2 小时检查一次
     if age <= 10:
-        return 6
-    return 24
+        return 12         # 5-10 天每 12 小时
+    return 24             # 10 天以上不再监控，保留天级用于历史展示
 
 
 def append_history(ndir, note, bucket_hours=1):
@@ -246,8 +246,10 @@ def append_history(ndir, note, bucket_hours=1):
     now = datetime.now(TZ)
     if bucket_hours >= 24:
         stamp = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    elif bucket_hours >= 6:
-        stamp = now.replace(hour=(now.hour // 6) * 6, minute=0, second=0, microsecond=0)
+    elif bucket_hours >= 12:
+        stamp = now.replace(hour=0 if now.hour < 12 else 12, minute=0, second=0, microsecond=0)
+    elif bucket_hours >= 2:
+        stamp = now.replace(hour=now.hour - now.hour % 2, minute=0, second=0, microsecond=0)
     else:
         stamp = now.replace(minute=0, second=0, microsecond=0)
     key = stamp.strftime("%Y-%m-%d %H:%M:%S")
