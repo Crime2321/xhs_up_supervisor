@@ -455,8 +455,8 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0;overscroll-behavior:contain}
 .charts{flex:1 1 50%;min-height:230px;border-top:1px solid #f0f0f4;padding:13px 14px 16px;
  display:flex;flex-direction:column;justify-content:center;background:#fff;overflow:hidden;position:relative}
-.ch-tip{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .1s;
- background:#fff;border:1px solid #ececf1;border-radius:9px;padding:8px 11px;
+.ch-tip{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .12s;
+ will-change:transform;background:#fff;border:1px solid #ececf1;border-radius:9px;padding:8px 11px;
  box-shadow:0 6px 20px rgba(0,0,0,.1);z-index:5;white-space:nowrap}
 .ch-tip.show{opacity:1}
 .tip-t{font-size:10.5px;color:#9a9aa6;margin-bottom:4px}
@@ -1200,6 +1200,17 @@ function renderCharts() {
     '<svg class="ch-svg"></svg></div>').join("") + '<div class="ch-tip" id="chtip"></div>';
 
   const tip = $("#chtip");
+  let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+  const ease = () => {
+    cx += (tx - cx) * 0.22;
+    cy += (ty - cy) * 0.22;
+    tip.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0)";
+    if (Math.abs(tx - cx) > 0.3 || Math.abs(ty - cy) > 0.3) {
+      raf = requestAnimationFrame(ease);
+    } else {
+      cx = tx; cy = ty; raf = 0;
+    }
+  };
 
   box.querySelectorAll(".ch-row").forEach((row, si) => {
     const svg = row.querySelector(".ch-svg");
@@ -1249,6 +1260,7 @@ function renderCharts() {
 
       tip.innerHTML = '<div class="tip-t">' + esc(s.times[idx]) + "</div>" +
         '<div class="tip-v"><i></i>' + s.label + " <b>" + s.vals[idx] + "</b></div>";
+      const firstShow = !tip.classList.contains("show");
       tip.classList.add("show");
       const br = box.getBoundingClientRect();
       const tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -1256,8 +1268,13 @@ function renderCharts() {
       let y = e.clientY - br.top + 14;
       if (x + tw > br.width - 8) x = e.clientX - br.left - tw - 14;
       if (y + th > br.height - 8) y = br.height - th - 8;
-      tip.style.left = Math.max(4, x) + "px";
-      tip.style.top = Math.max(4, y) + "px";
+      tx = Math.max(4, x);
+      ty = Math.max(4, y);
+      if (firstShow) {
+        cx = tx; cy = ty;
+        tip.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0)";
+      }
+      if (!raf) raf = requestAnimationFrame(ease);
     });
     svg.addEventListener("mouseleave", () => {
       tip.classList.remove("show");
