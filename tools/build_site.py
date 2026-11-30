@@ -1216,7 +1216,12 @@ function renderCharts() {
     const Y = v => (h - padv) - ((v - min) / span) * (h - padv * 2);
     const pts = s.vals.map((v, i) => ({ x: X(i), y: Y(v) }));
     const path = chartPath(pts);
-    const stepW = s.vals.length > 1 ? (w - padv * 2) / (s.vals.length - 1) : w;
+    // 每个点负责的横向区间：与相邻点各占一半距离，点距越宽带越宽
+    const edges = pts.map((p, i) => {
+      const left = i === 0 ? 0 : (pts[i - 1].x + p.x) / 2;
+      const right = i === pts.length - 1 ? w : (p.x + pts[i + 1].x) / 2;
+      return [left, right];
+    });
 
     svg.innerHTML =
       '<rect class="hband" x="0" y="0" width="0" height="' + h + '" fill="rgba(224,26,55,.07)" opacity="0"/>' +
@@ -1234,9 +1239,9 @@ function renderCharts() {
       const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
       const idx = Math.round(ratio * (s.vals.length - 1));
       const p = pts[idx];
-      const bw = Math.max(8, Math.min(stepW * 0.85, 30));
-      band.setAttribute("x", Math.max(0, Math.min(w - bw, p.x - bw / 2)).toFixed(2));
-      band.setAttribute("width", bw.toFixed(2));
+      const bLeft = edges[idx][0], bRight = edges[idx][1];
+      band.setAttribute("x", Math.max(0, bLeft).toFixed(2));
+      band.setAttribute("width", Math.max(2, bRight - bLeft).toFixed(2));
       band.setAttribute("opacity", "1");
       hdot.setAttribute("cx", p.x.toFixed(2));
       hdot.setAttribute("cy", p.y.toFixed(2));
