@@ -182,8 +182,9 @@ def _version_state(commit_hash, prefix):
     def readf(rel):
         blob = git("show", "%s:%s/%s" % (commit_hash, prefix, rel), binary=True)
         return blob.decode("utf-8", "replace") if blob else ""
-    tree = git("ls-tree", "-r", "--name-only", commit_hash, prefix + "/图片").strip()
-    imgs = tuple(sorted(l for l in tree.splitlines() if l.strip()))
+    tree = git("ls-tree", "-r", commit_hash, prefix + "/图片").strip()
+    # 用 blob 哈希而不是文件名：图片换了内容，文件名还是 01.webp
+    imgs = tuple(sorted(l.split()[2] for l in tree.splitlines() if l.strip()))
     return (readf("文字/标题.txt").strip(), readf("文字/正文.txt"),
             readf("文字/标签.txt"), imgs)
 
@@ -646,8 +647,6 @@ function diffSummary(base, cur) {
   if (base.title !== cur.title) parts.push("标题");
   if (base.content !== cur.content) parts.push("正文");
   if (JSON.stringify(base.tags || []) !== JSON.stringify(cur.tags || [])) parts.push("标签");
-  const names = { likes: "点赞", collects: "收藏", commentCount: "评论数", shares: "分享" };
-  for (const k in names) if (String(base[k]) !== String(cur[k])) parts.push(names[k]);
   if (JSON.stringify(base.images || []) !== JSON.stringify(cur.images || [])) parts.push("图片");
   return { count: parts.length, parts };
 }
@@ -727,11 +726,10 @@ function paneHTML(side, hash, n) {
         ? `<span class="diffchip has">${sum.count} 处更新</span>`
         : `<span class="diffchip">无变化</span>`)
     : "";
-  const stamp = s ? (s.changeTime || s.lastUpdate || s.publishTime || "") : "";
-  const stampLabel = s && s.changeTime ? "更新" : s && s.lastUpdate ? "编辑" : "发布";
+  const stamp = s ? (s.crawlTime || "") : "";
   const slot = `<div class="slot ${side}">
       <span class="side-lbl">${lbl}</span>
-      ${hash ? `<span class="when">${stamp ? stampLabel + " " + esc(stamp.slice(0, 16)) : ""}</span>`
+      ${hash ? `<span class="when">${stamp ? "抓取 " + esc(stamp.slice(0, 16)) : ""}</span>`
              : '<span class="when">未选择对比笔记</span>'}
       <span class="slot-tools">${badge}${hash ? `<button class="slot-x" data-side="${side}" title="移除">×</button>` : ""}</span>
     </div>`;
@@ -805,8 +803,7 @@ function paneHTML(side, hash, n) {
       <div class="p-stats">
         ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}${stat("shares", "分享")}
       </div>
-      <div class="p-meta"><span>发布 ${esc(day(cur.publishTime))}</span>${cur.changeTime ? `<span>更新 ${esc(day(cur.changeTime))}</span>` : (cur.lastUpdate ? `<span>编辑 ${esc(day(cur.lastUpdate))}</span>` : "")}</div>
-      <div class="p-meta" style="margin-top:14px">抓取于 ${esc(cur.crawlTime || "—")}</div>
+      <div class="p-meta"><span>发布 ${esc(cur.publishTime || "—")}</span></div>
     </div>`;
 }
 
