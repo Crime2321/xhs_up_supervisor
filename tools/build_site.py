@@ -331,7 +331,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .side{background:#fff;border-right:1px solid #ebebef;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .side-top{padding:14px 14px 11px;border-bottom:1px solid #f2f2f5}
 .bsearch{position:relative;margin-bottom:10px}
-.bsearch input{width:100%;padding:7px 10px;border:1px solid #e6e6ec;border-radius:9px;
+.bq-ic{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:13px;height:13px;
+ color:#a8a8b4;pointer-events:none}
+.bsearch input{width:100%;padding:7px 10px 7px 27px;border:1px solid #e6e6ec;border-radius:9px;
  font-size:12.5px;font-family:inherit;color:#26262e;background:#fafafb;outline:none}
 .bsearch input:focus{border-color:#ffd0d7;background:#fff;box-shadow:0 0 0 3px rgba(224,26,55,.08)}
 .bsug{position:absolute;left:0;right:0;top:34px;z-index:40;background:#fff;border:1px solid #ececf1;
@@ -1372,6 +1374,7 @@ HTML = """<!DOCTYPE html>
   <aside class="side">
     <div class="side-top">
       <div class="bsearch">
+        <svg class="bq-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>
         <input id="bq" type="text" placeholder="搜索博主" autocomplete="off" spellcheck="false">
         <div class="bsug" id="bsug"></div>
       </div>
