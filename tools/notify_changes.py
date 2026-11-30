@@ -34,23 +34,26 @@ def render(data):
         if changes:
             lines.append("   - 改动：%s" % changes)
         lines.append("")
-    lines.append("[查看网页](%s)" % URL)
+    lines.append("[查看完整监控](%s)" % URL)
     return "\n".join(lines).strip()
 
 
 def send(msg):
-    """返回 (是否成功, 最后输出)。iLink 偶发限流，退避重试。"""
-    last = ""
-    for delay in (0, 30, 120):
-        if delay:
-            time.sleep(delay)
+    """单次尝试，不在此处退避。失败直接入队，等下一轮任务补发。
+
+    网关内部已有若干次重试（一次失败调用约 18 秒），这里再叠加
+    30s/120s 的等待会让一条消息卡三分钟，得不偿失。
+    """
+    try:
         r = subprocess.run([HERMES, "-m", "hermes_cli.main", "send",
                             "--to", "weixin", msg],
-                           capture_output=True, text=True)
-        last = ((r.stdout or "") + (r.stderr or "")).strip()
-        if r.returncode == 0 and "send failed" not in last.lower():
-            return True, last
-    return False, last
+                           capture_output=True, text=True, timeout=45)
+    except subprocess.TimeoutExpired:
+        return False, "send timeout"
+    out = ((r.stdout or "") + (r.stderr or "")).strip()
+    if r.returncode == 0 and "send failed" not in out.lower():
+        return True, out
+    return False, out
 
 
 def load_outbox():
@@ -70,10 +73,12 @@ def save_outbox(items):
 
 pending = load_outbox()
 still = []
-for item in pending:
+# 每轮最多补发 3 条，避免积压多时把任务拖住
+for item in pending[:3]:
     ok, _ = send(item.get("msg") or "")
     if not ok:
         still.append(item)
+still.extend(pending[3:])
 
 try:
     data = json.load(open(RESULT, encoding="utf-8"))
