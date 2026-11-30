@@ -190,11 +190,22 @@ def old_snapshot(ndir):
     return out
 
 
-def append_history(ndir, note, min_gap=3000):
-    """把当前赞藏评追加到历史；数据没变也补点，保证曲线在时间轴上连续。
+def bucket_hours_for(note):
+    """按发布天数决定横轴粒度：≤5 天按小时，5-10 天按 6 小时，>10 天按天。"""
+    try:
+        t = int(note.get("time") or 0) / 1000.0
+        age = max(0.0, (time.time() - t) / 86400.0)
+    except Exception:
+        age = 0.0
+    if age <= 5:
+        return 1
+    if age <= 10:
+        return 6
+    return 24
 
-    同一小时内重复检查不重复记点（min_gap 秒）。
-    """
+
+def append_history(ndir, note, bucket_hours=1):
+    """把当前赞藏评按粒度对齐后追加；同一格内不重复记录。"""
     if not ndir or not os.path.isdir(ndir):
         return False
     hp = os.path.join(ndir, "数据", "历史.json")
@@ -204,18 +215,21 @@ def append_history(ndir, note, min_gap=3000):
             hist = []
     except Exception:
         hist = []
+
     now = datetime.now(TZ)
-    if hist:
-        try:
-            last = datetime.strptime(hist[-1].get("t", ""), "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
-            if (now - last).total_seconds() < min_gap:
-                return False
-        except Exception:
-            pass
+    if bucket_hours >= 24:
+        stamp = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif bucket_hours >= 6:
+        stamp = now.replace(hour=(now.hour // 6) * 6, minute=0, second=0, microsecond=0)
+    else:
+        stamp = now.replace(minute=0, second=0, microsecond=0)
+    key = stamp.strftime("%Y-%m-%d %H:%M:%S")
+
+    if hist and str(hist[-1].get("t", "")) >= key:
+        return False      # 这一格已经记过
+
     ii = note.get("interactInfo", {})
-    # 时间戳只保留到整点：横轴按天/小时排列，不掺分钟
-    stamp = now.replace(minute=0, second=0, microsecond=0)
-    hist.append({"t": stamp.strftime("%Y-%m-%d %H:%M:%S"),
+    hist.append({"t": key,
                  "赞": num(ii.get("likedCount")),
                  "藏": num(ii.get("collectedCount")),
                  "评": num(ii.get("commentCount"))})
@@ -282,8 +296,8 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     json.dump(data, open(os.path.join(ndir, "数据", "数据.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
 
-    # 赞藏评历史，供页面画趋势曲线（每次抓取都补点，保证时间轴连续）
-    append_history(ndir, note)
+    # 赞藏评历史，供页面画趋势曲线（按该笔记当前的粒度对齐）
+    append_history(ndir, note, bucket_hours_for(note))
     open(os.path.join(ndir, "数据", "原始JSON.json"), "w", encoding="utf-8").write(txt)
     open(os.path.join(ndir, "文字", "标题.txt"), "w", encoding="utf-8").write(title)
     open(os.path.join(ndir, "文字", "正文.txt"), "w", encoding="utf-8").write(desc)
@@ -417,9 +431,9 @@ def main():
             if age_days(rec) <= 10:
                 data_only.append((n, fp, folder))
                 log("  data-only %s %s->%s" % (n["title"][:14], rec.get("数据指纹"), dat))
-        elif folder and age_days(rec) <= 10:
-            # 数据没变也补一个历史点，曲线在时间轴上才连续
-            if append_history(os.path.join(BASE, folder), note):
+        elif folder:
+            # 数据没变也补一个点；粒度随发布天数变化（小时 / 6 小时 / 天）
+            if append_history(os.path.join(BASE, folder), note, bucket_hours_for(note)):
                 hist_added += 1
         rec["待写数据指纹"] = list(dat)
         time.sleep(0.8)
