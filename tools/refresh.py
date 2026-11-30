@@ -213,7 +213,9 @@ def append_history(ndir, note, min_gap=3000):
         except Exception:
             pass
     ii = note.get("interactInfo", {})
-    hist.append({"t": now.strftime("%Y-%m-%d %H:%M:%S"),
+    # 时间戳只保留到整点：横轴按天/小时排列，不掺分钟
+    stamp = now.replace(minute=0, second=0, microsecond=0)
+    hist.append({"t": stamp.strftime("%Y-%m-%d %H:%M:%S"),
                  "赞": num(ii.get("likedCount")),
                  "藏": num(ii.get("collectedCount")),
                  "评": num(ii.get("commentCount"))})
