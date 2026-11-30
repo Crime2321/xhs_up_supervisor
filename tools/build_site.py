@@ -1173,7 +1173,7 @@ function renderCharts() {
   if (!box) return;
   const n = currentNote();
   const hist = ((n && n.history) || []).filter(h => h && h.t);
-  const head = '<div class="ch-t">数据趋势（赞 / 藏 / 评）</div>';
+  const head = '<div class="ch-t">数据趋势</div>';
   if (!hist.length) {
     box.innerHTML = head + '<div class="ch-empty">数据点不足，等待后续抓取</div>';
     return;
