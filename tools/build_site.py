@@ -1387,9 +1387,10 @@ function renderCharts() {
       const br = box.getBoundingClientRect();
       const tw = tip.offsetWidth, th = tip.offsetHeight;
       let x = ev.clientX - br.left + 14;
-      let y = ev.clientY - br.top + 14;
+      // 优先放在手指上方，避免被遮挡；顶部放不下时才落到下方
+      let y = ev.clientY - br.top - th - 14;
+      if (y < 4) y = ev.clientY - br.top + 28;
       if (x + tw > br.width - 8) x = ev.clientX - br.left - tw - 14;
-      if (y + th > br.height - 8) y = br.height - th - 8;
       tx = Math.max(4, x);
       ty = Math.max(4, y);
       if (firstShow) {
