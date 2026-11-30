@@ -1132,9 +1132,12 @@ function renderTimeline() {
   const n = currentNote();
   const all = noteCommits(n);
   const list = all.filter(c => inRange(commitTime(c, n).slice(0, 10)));
-  $("#flbl").textContent = !state.filter.start ? "全部时间"
-    : (state.filter.end && state.filter.end !== state.filter.start
-        ? state.filter.start + " ~ " + state.filter.end : state.filter.start);
+  const PRESET_LABEL = { "24h": "近24小时", today: "当日", "5d": "近5日", all: "全部" };
+  $("#flbl").textContent = state.filter.preset
+    ? PRESET_LABEL[state.filter.preset]
+    : !state.filter.start ? "全部"
+      : (state.filter.end && state.filter.end !== state.filter.start
+          ? state.filter.start + " ~ " + state.filter.end : state.filter.start);
   $("#fbtn").classList.toggle("on", !!state.filter.start);
   if (!list.length) {
     $("#tlbody").innerHTML = '<div class="tl-empty">' + (all.length ? "该时间段内没有记录" : "这篇笔记还没有提交记录") + "</div>";
@@ -1269,12 +1272,13 @@ function renderCharts() {
     const t = bucketTimeMs(p.t);
     return t >= rs && t <= re;
   });
-  const label = (state.chartRange && state.chartRange.all) ? "全部"
+  const CH_PRESET = { "24h": "近24小时", today: "当日", "5d": "近5日", all: "全部" };
+  const label = (state.chartRange && state.chartRange.preset) ? CH_PRESET[state.chartRange.preset]
     : (state.chartRange && state.chartRange.start)
       ? (fmtDay(state.chartRange.start) === fmtDay(state.chartRange.end || state.chartRange.start)
           ? fmtDay(state.chartRange.start)
           : fmtDay(state.chartRange.start) + " ~ " + fmtDay(state.chartRange.end || state.chartRange.start))
-      : "近 24 小时";
+      : "近24小时";
   const btn = '<button class="fbtn" id="cfbtn"><span class="lbl" id="cflbl">' + esc(label) +
     '</span><span class="x" id="cfclear">' + (state.chartRange ? "×" : "") + "</span></button>";
   if (!hist.length) {
@@ -1450,11 +1454,17 @@ function applyPreset(kind) {
   else { all = true; }
 
   if (state.calTarget === "chart") {
-    state.chartRange = all ? { all: true } : { start, end };
+    state.chartRange = all ? { preset: "all", all: true } : { preset: kind, start, end };
     renderCharts();
   } else {
-    state.filter.start = all ? null : fmtDay(start);
-    state.filter.end = all ? null : fmtDay(end);
+    if (all) {
+      state.filter.start = null; state.filter.end = null; state.filter.preset = "all";
+    } else if (kind === "24h") {
+      const y = new Date(today.getTime() - 86400000);
+      state.filter.start = fmtDay(y); state.filter.end = fmtDay(today); state.filter.preset = "24h";
+    } else {
+      state.filter.start = fmtDay(start); state.filter.end = fmtDay(end); state.filter.preset = kind;
+    }
     renderTimeline();
   }
   state.cal.start = null;
@@ -1471,6 +1481,7 @@ function applyCal() {
   } else {
     state.filter.start = state.cal.start;
     state.filter.end = state.cal.end || state.cal.start;
+    state.filter.preset = state.cal.start ? null : "all";
     $("#calpop").classList.remove("show");
     renderTimeline();
   }
@@ -1628,7 +1639,7 @@ document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
   state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
 });
 $("#fbtn").onclick = (e) => { e.stopPropagation(); openCal("tl", e.currentTarget); };
-$("#fclear").onclick = (e) => { e.stopPropagation(); state.filter.start = null; state.filter.end = null; renderTimeline(); };
+$("#fclear").onclick = (e) => { e.stopPropagation(); state.filter.start = null; state.filter.end = null; state.filter.preset = "all"; renderTimeline(); };
 $("#calapply") && ($("#calapply").onclick = () => applyCal());
 document.querySelectorAll(".cal-presets button").forEach(b => b.onclick = (ev) => {
   ev.stopPropagation();
