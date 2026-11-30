@@ -18,11 +18,35 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 
 ROOT = "/home/ubuntu/xhs_up_supervisor"
-BASE = os.path.join(ROOT, "data", "夯夯挖宝")
+DATA_ROOT = os.path.join(ROOT, "data")
+CFG_PATH = os.path.join(DATA_ROOT, "博主清单.json")
+
+DEFAULT_BLOG = {"name": "夯夯挖宝", "uid": "66df17dd000000001d031af8"}
+try:
+    BLOGGERS = json.load(open(CFG_PATH, encoding="utf-8"))
+    if not isinstance(BLOGGERS, list) or not BLOGGERS:
+        BLOGGERS = [DEFAULT_BLOG]
+except Exception:
+    BLOGGERS = [DEFAULT_BLOG]
+
+BASE = os.path.join(DATA_ROOT, "夯夯挖宝")
 MANIFEST = os.path.join(BASE, "笔记时间清单.json")
 TRACKED = os.path.join(BASE, "追踪清单.json")
 MCP = "http://127.0.0.1:18060/mcp"
 UID = "66df17dd000000001d031af8"
+
+
+def use_blogger(name):
+    """切换当前处理的博主：重设目录、清单与 UID。"""
+    global BASE, MANIFEST, TRACKED, UID
+    cfg = next((b for b in BLOGGERS if b.get("name") == name), None)
+    if not cfg:
+        return None
+    BASE = os.path.join(DATA_ROOT, cfg["name"])
+    MANIFEST = os.path.join(BASE, "笔记时间清单.json")
+    TRACKED = os.path.join(BASE, "追踪清单.json")
+    UID = cfg["uid"]
+    return cfg
 TZ = timezone(timedelta(hours=8))
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36")
@@ -330,7 +354,7 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     return folder, True, changes
 
 
-def main():
+def run_current():
     os.makedirs(BASE, exist_ok=True)
     for f in list(os.listdir(BASE)):
         p = os.path.join(BASE, f)
@@ -514,11 +538,29 @@ def main():
                "changed": len(changed), "dataOnly": len(data_only),
                "details": details,
                "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")},
-              open("/tmp/refresh_result.json", "w", encoding="utf-8"), ensure_ascii=False)
+              open("/tmp/refresh_result_%s.json" % os.path.basename(BASE), "w", encoding="utf-8"), ensure_ascii=False)
     log("DONE tier=%d notes=%d folders=%d changed=%d dataOnly=%d histAdded=%d"
         % (tier, len(notes), len(tracked), len(changed), len(data_only), hist_added))
     if changed or data_only or hist_added:
         sys.exit(10)      # 10 = 有变化（含仅数据/补历史点），供流水线判断是否需要重建发布
+
+
+def main():
+    if "--blogger" in sys.argv:
+        name = sys.argv[sys.argv.index("--blogger") + 1]
+        if not use_blogger(name):
+            log("unknown blogger: %s" % name)
+            sys.exit(2)
+        run_current()
+        return
+    code = 0
+    for b in BLOGGERS:
+        use_blogger(b["name"])
+        try:
+            run_current()
+        except SystemExit as e:
+            code = max(code, int(e.code or 0))
+    sys.exit(code)
 
 
 if __name__ == "__main__":

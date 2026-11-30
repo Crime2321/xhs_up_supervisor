@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""把本轮的变更详情推到微信（Markdown），失败重试并进入待发队列。
+"""把本轮各博主的变更推送到微信（Markdown），失败入队等下次补发。
 
-读取 /tmp/refresh_result.json（refresh.py 写入），有变化时才发。
-每次运行先尝试把待发队列里的消息补发出去。
-加 --dry-run 只打印不发送，用于调试。
+读取 /tmp/refresh_result_<博主>.json（refresh.py 每个博主各写一份）。
+加 --dry-run 只打印不发送。
 """
+import glob
 import json
 import os
 import subprocess
@@ -12,7 +12,6 @@ import sys
 import time
 from datetime import datetime, timezone, timedelta
 
-RESULT = "/tmp/refresh_result.json"
 OUTBOX = "/home/ubuntu/xhs_up_supervisor/logs/notify_outbox.json"
 HERMES = "/home/ubuntu/.hermes/hermes-agent/venv/bin/python"
 URL = "http://212.129.155.192/"
@@ -39,11 +38,7 @@ def render(data):
 
 
 def send(msg):
-    """单次尝试，不在此处退避。失败直接入队，等下一轮任务补发。
-
-    网关内部已有若干次重试（一次失败调用约 18 秒），这里再叠加
-    30s/120s 的等待会让一条消息卡三分钟，得不偿失。
-    """
+    """单次尝试；失败入队，等下一轮补发（网关内部已自带若干次重试）。"""
     try:
         r = subprocess.run([HERMES, "-m", "hermes_cli.main", "send",
                             "--to", "weixin", msg],
@@ -73,35 +68,39 @@ def save_outbox(items):
 
 pending = load_outbox()
 still = []
-# 每轮最多补发 3 条，避免积压多时把任务拖住
 for item in pending[:3]:
     ok, _ = send(item.get("msg") or "")
     if not ok:
         still.append(item)
 still.extend(pending[3:])
 
-try:
-    data = json.load(open(RESULT, encoding="utf-8"))
-except Exception:
-    data = {}
 
-details = data.get("details") or []
-msg = ""
-if details:
+results = []
+for path in sorted(glob.glob("/tmp/refresh_result_*.json")) + ["/tmp/refresh_result.json"]:
+    if not os.path.exists(path):
+        continue
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        continue
+    if data.get("details"):
+        results.append(data)
+
+for data in results:
     msg = render(data)
     if dry:
         print(msg)
-        save_outbox(still)
-        sys.exit(0)
+        print()
+        continue
     ok, out = send(msg)
-    if not ok:
+    if ok:
+        print(msg)
+    else:
         still.append({"msg": msg,
                       "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
                       "reason": out[:200]})
         print("NOTIFY FAILED, queued:", out[:200])
-    else:
-        print(msg)
 
 save_outbox(still)
-if still:
+if still and not dry:
     sys.exit(2)
