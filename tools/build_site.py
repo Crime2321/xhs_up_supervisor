@@ -99,7 +99,8 @@ def build_note(ndir, folder, extra):
         "pinned": bool(meta.get("置顶", False)),
         "ip": meta.get("IP属地", ""), "likes": meta.get("点赞数", ""),
         "collects": meta.get("收藏数", ""), "commentCount": meta.get("评论总数", ""),
-        "shares": meta.get("分享数", ""), "tags": tags,
+        "shares": "",
+        "history": json.loads(read(os.path.join(ndir, "数据", "历史.json"), "[]") or "[]"), "tags": tags,
         "author": meta.get("作者", ""), "crawlTime": meta.get("抓取时间", ""),
         "content": clean_body(read(os.path.join(ndir, "文字", "正文.txt"))),
         "images": imgs,
@@ -452,6 +453,12 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .fbtn .lbl{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fbtn .x{color:#b8b8c0;font-size:13px}
 .tl-body{padding:12px 12px 40px;overflow-y:auto;flex:1;min-height:0}
+.charts{flex:none;border-top:1px solid #f2f2f5;padding:9px 12px 12px;background:#fff}
+.ch-t{font-size:10.5px;color:#a0a0ac;margin-bottom:7px}
+.ch-row{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.ch-lab{font-size:10px;color:#b4b4be;flex:none;width:11px}
+.ch-svg{flex:1;height:26px;display:block;overflow:visible}
+.ch-empty{font-size:11px;color:#bcbcc6;padding:4px 0}
 .day{font-size:10.5px;color:#a8a8b2;font-weight:600;margin:10px 0 7px;display:flex;align-items:center;gap:7px}
 .day:first-child{margin-top:0}
 .day::after{content:"";flex:1;height:1px;background:#f2f2f5}
@@ -867,7 +874,7 @@ function paneHTML(side, hash, n) {
       <div class="p-text">${renderParts(body[side], side)}</div>
       <div class="p-tags">${tagsHtml}</div>
       <div class="p-stats">
-        ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}${stat("shares", "分享")}
+        ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}
       </div>
       <div class="p-meta"><span>发布 ${esc(cur.publishTime || "—")}</span></div>
     </div>`;
@@ -1107,6 +1114,7 @@ function commitTime(c, n) {
 }
 
 function renderTimeline() {
+  renderCharts();
   const n = currentNote();
   const all = noteCommits(n);
   const list = all.filter(c => inRange(commitTime(c, n).slice(0, 10)));
@@ -1148,7 +1156,35 @@ function renderTimeline() {
     });
   });
 }
-function renderAll() { renderList(); renderCompare(); renderTimeline(); }
+function renderCharts() {
+  const box = $("#charts");
+  if (!box) return;
+  const n = currentNote();
+  const hist = ((n && n.history) || []).filter(h => h && h.t);
+  const head = '<div class="ch-t">数据趋势（赞 / 藏 / 评）</div>';
+  if (!hist.length) {
+    box.innerHTML = head + '<div class="ch-empty">数据点不足，等待后续抓取</div>';
+    return;
+  }
+  const rows = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label, key]) => {
+    const vals = hist.map(h => Number(h[key]) || 0);
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const span = Math.max(1, max - min);
+    const px = i => vals.length > 1 ? (i / (vals.length - 1)) * 100 : 50;
+    const py = v => 26 - ((v - min) / span) * 22 - 2;
+    const pts = vals.map((v, i) => px(i).toFixed(2) + "," + py(v).toFixed(2)).join(" ");
+    const dots = hist.map((h, i) =>
+      `<circle cx="${px(i).toFixed(2)}" cy="${py(vals[i]).toFixed(2)}" r="2.4" fill="#e01a37">` +
+      `<title>${esc(h.t)} · ${label} ${vals[i]}</title></circle>`).join("");
+    return `<div class="ch-row"><span class="ch-lab">${label}</span>` +
+      `<svg class="ch-svg" viewBox="0 0 100 26" preserveAspectRatio="none">` +
+      `<polyline points="${pts}" fill="none" stroke="#e01a37" stroke-width="1.2" ` +
+      `stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${dots}</svg></div>`;
+  }).join("");
+  box.innerHTML = head + rows;
+}
+
+function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); }
 
 /* ---------- calendar ---------- */
 const pad = (x) => String(x).padStart(2, "0");
@@ -1396,6 +1432,7 @@ HTML = """<!DOCTYPE html>
       </button>
     </div>
     <div class="tl-body" id="tlbody"></div>
+    <div class="charts" id="charts"></div>
   </aside>
 </div>
 <div class="mbar">

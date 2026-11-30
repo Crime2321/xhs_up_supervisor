@@ -83,6 +83,22 @@ def safe(s, n=40):
     return re.sub(r"\s+", " ", s).strip().strip(".")[:n] or "untitled"
 
 
+def num(v):
+    """把 '1,234' / '1.2万' 之类的计数转成整数。"""
+    s = str(v or "").strip().replace(",", "")
+    if not s:
+        return 0
+    if s.endswith("万"):
+        try:
+            return int(float(s[:-1]) * 10000)
+        except Exception:
+            return 0
+    try:
+        return int(float(s))
+    except Exception:
+        return 0
+
+
 def img_id(url):
     """从图片 URL 里取稳定标识：去掉查询串和 '!格式' 后缀，只留对象 id。
 
@@ -224,7 +240,7 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
         "置顶": bool(pinned),
         "IP属地": note.get("ipLocation"),
         "点赞数": ii.get("likedCount"), "收藏数": ii.get("collectedCount"),
-        "评论总数": ii.get("commentCount"), "分享数": ii.get("sharedCount"),
+        "评论总数": ii.get("commentCount"),
         "图片数": len(imgs), "标签": tags,
         "作者": (note.get("user") or {}).get("nickname"),
         "内容指纹": fingerprint(note),
@@ -232,6 +248,20 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     }
     json.dump(data, open(os.path.join(ndir, "数据", "数据.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
+
+    # 赞藏评历史，供页面画趋势曲线
+    hist_path = os.path.join(ndir, "数据", "历史.json")
+    try:
+        hist = json.load(open(hist_path, encoding="utf-8"))
+        if not isinstance(hist, list):
+            hist = []
+    except Exception:
+        hist = []
+    hist.append({"t": data["抓取时间"],
+                 "赞": num(ii.get("likedCount")),
+                 "藏": num(ii.get("collectedCount")),
+                 "评": num(ii.get("commentCount"))})
+    json.dump(hist[-600:], open(hist_path, "w", encoding="utf-8"), ensure_ascii=False)
     open(os.path.join(ndir, "数据", "原始JSON.json"), "w", encoding="utf-8").write(txt)
     open(os.path.join(ndir, "文字", "标题.txt"), "w", encoding="utf-8").write(title)
     open(os.path.join(ndir, "文字", "正文.txt"), "w", encoding="utf-8").write(desc)
@@ -305,9 +335,10 @@ def main():
     log("notes listed: %d" % len(notes))
 
     idx = next_index()
-    changed = []
+    changed = []       # 内容变化（标题/正文/标签/图片）
+    data_only = []     # 只有赞藏评变化
 
-    # ---- 按发布时间排名分片：tier1 = 1-5，tier2 = 6-30，tier3 = 31+ ----
+    # ---- 按发布天数分片：≤5 天每小时，5-10 天每 6 小时，>10 天每天 ----
     tier = 1
     if "--tier" in sys.argv:
         try:
@@ -315,35 +346,40 @@ def main():
         except Exception:
             tier = 1
 
-    def pub_ts(rec):
-        try:
-            return datetime.strptime(rec.get("publishTime", ""), "%Y-%m-%d %H:%M:%S") \
-                .replace(tzinfo=TZ).timestamp()
-        except Exception:
-            return float("inf")      # 发布时间未知（新笔记）→ 排最前
+    now_ts = time.time()
 
-    ordered = sorted(notes, key=lambda n: pub_ts(manifest.get(n["id"], {})), reverse=True)
+    def age_days(rec):
+        try:
+            t = datetime.strptime(rec.get("publishTime", ""), "%Y-%m-%d %H:%M:%S") \
+                .replace(tzinfo=TZ).timestamp()
+            return max(0.0, (now_ts - t) / 86400.0)
+        except Exception:
+            return 0.0      # 发布时间未知（新笔记）→ 当作最新的
+
     if tier == 1:
-        selected = ordered[:5]
+        selected = [n for n in notes if age_days(manifest.get(n["id"], {})) <= 5]
     elif tier == 2:
-        selected = ordered[5:30]
+        selected = [n for n in notes if 5 < age_days(manifest.get(n["id"], {})) <= 10]
     else:
-        selected = ordered[30:]
+        selected = [n for n in notes if age_days(manifest.get(n["id"], {})) > 10]
     log("tier %d: checking %d / %d notes" % (tier, len(selected), len(notes)))
 
-    for rank, n in enumerate(selected, ordered.index(selected[0]) + 1 if selected else 1):
+    for n in selected:
         light, err = tool("get_feed_detail", {"feed_id": n["id"], "xsec_token": n["token"],
                                               "load_all_comments": False})
         if err:
-            log("  [rank %d] light fail %s: %s" % (rank, n["title"][:14], light[:60]))
+            log("  light fail %s: %s" % (n["title"][:14], light[:60]))
             time.sleep(1.0)
             continue
         try:
             note = json.loads(light)["data"]["note"]
         except Exception:
-            log("  [rank %d] parse fail %s" % (rank, n["title"][:14]))
+            log("  parse fail %s" % (n["title"][:14]))
             continue
         fp = fingerprint(note)
+        ii = note.get("interactInfo", {})
+        dat = (str(ii.get("likedCount") or ""), str(ii.get("collectedCount") or ""),
+               str(ii.get("commentCount") or ""))
         rec = manifest.setdefault(n["id"], {})
         rec.update({"title": n["title"], "token": n["token"], "pinned": n["pinned"],
                     "publishTime": fmt(note.get("time")) or rec.get("publishTime", ""),
@@ -353,10 +389,16 @@ def main():
             rec["folder"] = folder
         if fp != rec.get("内容指纹") or not folder:
             changed.append((n, fp, folder))
-            log("  [rank %d] CHANGED %s" % (rank, n["title"][:20]))
+            log("  CHANGED %s" % n["title"][:20])
+        elif folder and dat != tuple(rec.get("数据指纹") or ("", "", "")):
+            if age_days(rec) <= 10:
+                data_only.append((n, fp, folder))
+                log("  data-only %s %s->%s" % (n["title"][:14], rec.get("数据指纹"), dat))
+        rec["待写数据指纹"] = list(dat)
         time.sleep(0.8)
 
-    log("CHANGED: %d / %d (tier %d)" % (len(changed), len(selected), tier))
+    log("CHANGED: %d / %d, data-only: %d (tier %d)"
+        % (len(changed), len(selected), len(data_only), tier))
 
     details = []
     for n, fp, folder in changed:
@@ -379,6 +421,23 @@ def main():
                         "changes": changes,
                         "publishTime": meta.get("发布时间", ""),
                         "at": meta.get("抓取时间", "")})
+        if manifest[n["id"]].get("待写数据指纹"):
+            manifest[n["id"]]["数据指纹"] = manifest[n["id"]].pop("待写数据指纹")
+
+    # 只有数据变化的笔记：更新数据并提交，但不计入 details（不推微信）
+    for n, fp, folder in data_only:
+        new_folder, ok, _changes = export_note(n["id"], n["token"], n["title"], n["pinned"], idx, folder)
+        if not ok:
+            continue
+        rec = manifest.setdefault(n["id"], {})
+        rec.pop("待写数据指纹", None)
+        meta = {}
+        try:
+            meta = json.load(open(os.path.join(BASE, new_folder, "数据", "数据.json"), encoding="utf-8"))
+        except Exception:
+            pass
+        rec["数据指纹"] = [str(meta.get("点赞数") or ""), str(meta.get("收藏数") or ""),
+                          str(meta.get("评论总数") or "")]
 
     # 统一重排索引：按内容指纹更新时间（抓取时间）倒序
     rows = []
@@ -410,13 +469,14 @@ def main():
                "排序": "最近抓取", "笔记": tracked},
               open(TRACKED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"博主": os.path.basename(BASE), "tier": tier, "checked": len(selected),
-               "changed": len(changed),
+               "changed": len(changed), "dataOnly": len(data_only),
                "details": details,
                "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")},
               open("/tmp/refresh_result.json", "w", encoding="utf-8"), ensure_ascii=False)
-    log("DONE tier=%d notes=%d folders=%d changed=%d" % (tier, len(notes), len(tracked), len(changed)))
-    if changed:
-        sys.exit(10)      # 10 = 有变化，供流水线判断是否需要重建发布
+    log("DONE tier=%d notes=%d folders=%d changed=%d dataOnly=%d"
+        % (tier, len(notes), len(tracked), len(changed), len(data_only)))
+    if changed or data_only:
+        sys.exit(10)      # 10 = 有变化（含仅数据），供流水线判断是否需要重建发布
 
 
 if __name__ == "__main__":
