@@ -330,6 +330,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .pinfo::-webkit-scrollbar,.info::-webkit-scrollbar{width:0;height:0;display:none}
 .side{background:#fff;border-right:1px solid #ebebef;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .side-top{padding:14px 14px 11px;border-bottom:1px solid #f2f2f5}
+.bsearch{position:relative;margin-bottom:10px}
+.bsearch input{width:100%;padding:7px 10px;border:1px solid #e6e6ec;border-radius:9px;
+ font-size:12.5px;font-family:inherit;color:#26262e;background:#fafafb;outline:none}
+.bsearch input:focus{border-color:#ffd0d7;background:#fff;box-shadow:0 0 0 3px rgba(224,26,55,.08)}
+.bsug{position:absolute;left:0;right:0;top:34px;z-index:40;background:#fff;border:1px solid #ececf1;
+ border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.1);padding:4px;display:none}
+.bsug.show{display:block}
+.bsug-item{padding:7px 9px;border-radius:7px;font-size:12.5px;color:#33333a;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bsug-item:hover{background:#fff2f4;color:#e01a37}
+.bsug-empty{padding:8px 9px;font-size:12px;color:#9a9aa6}
 .bcard{display:flex;gap:10px;align-items:center;padding:8px;border-radius:11px;cursor:pointer;margin-bottom:11px}
 .bcard:hover{background:#faf8f9}
 .bav{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:linear-gradient(135deg,#ff8a9b,#ff2442)}
@@ -553,11 +563,11 @@ const fmt = (n) => {
 const day = (s) => (s || "").slice(0, 10) || "—";
 const src = (k) => D.pool[k] || "";
 
-const state = { blogger: "__all__", noteIdx: 0, sort: "update", filter: { start: null, end: null },
+const state = { blogger: "", noteIdx: 0, sort: "update", filter: { start: null, end: null },
   cal: { y: null, m: null, start: null, end: null }, L: null, R: null, imgL: 0, imgR: 0 };
 
 const visibleNotes = () => {
-  const list = D.notes.filter(n => state.blogger === "__all__" || n.blogger === state.blogger);
+  const list = D.notes.filter(n => n.blogger === state.blogger);
   const key = (n) => {
     if (state.sort === "publish") return n.publishTime || "";
     // 更新排序：变更时间 > 编辑时间 > 发布时间
@@ -662,10 +672,52 @@ function diffSummary(base, cur) {
 }
 
 /* ---------- sidebar ---------- */
-function renderBloggerSelect() {
-  $("#bsel").innerHTML = ['<option value="__all__">全部博主</option>']
-    .concat(D.bloggers.map(b => '<option value="' + esc(b.name) + '">' + esc(b.name) + "</option>")).join("");
-  $("#bsel").value = state.blogger;
+const BHIST = "xhs_blogger_hist_v1";
+function blogHist() {
+  try {
+    const v = JSON.parse(localStorage.getItem(BHIST));
+    return Array.isArray(v) ? v.filter(x => D.bloggers.some(b => b.name === x)) : [];
+  } catch (e) { return []; }
+}
+function pushHist(name) {
+  const h = blogHist().filter(x => x !== name);
+  h.unshift(name);
+  try { localStorage.setItem(BHIST, JSON.stringify(h.slice(0, 8))); } catch (e) {}
+}
+function renderBloggerSearch(query) {
+  const q = (query || "").trim();
+  const box = $("#bsug");
+  if (!box) return;
+  let items;
+  if (q) {
+    items = D.bloggers.filter(b => b.name.includes(q));
+  } else {
+    const seen2 = new Set();
+    items = [];
+    for (const name of blogHist()) {
+      const b = D.bloggers.find(x => x.name === name);
+      if (b && !seen2.has(b.name)) { items.push(b); seen2.add(b.name); }
+    }
+    for (const b of D.bloggers) if (!seen2.has(b.name)) items.push(b);
+  }
+  if (!items.length) {
+    box.innerHTML = '<div class="bsug-empty">没有匹配的博主</div>';
+  } else {
+    box.innerHTML = items.slice(0, 8).map(b =>
+      '<div class="bsug-item" data-name="' + esc(b.name) + '">' + esc(b.name) + "</div>").join("");
+  }
+  box.classList.add("show");
+}
+function pickBlogger(name) {
+  if (!D.bloggers.some(b => b.name === name)) return;
+  state.blogger = name;
+  pushHist(name);
+  const q = $("#bq");
+  if (q) q.value = name;
+  $("#bsug").classList.remove("show");
+  state.noteIdx = 0;
+  resetCommits(currentNote());
+  renderAll();
 }
 function renderBCard() {
   const n = currentNote();
@@ -709,7 +761,7 @@ function renderList() {
   if (state.noteIdx >= list.length) state.noteIdx = 0;
   $("#nlist").innerHTML = list.map((n, i) => `
     <div class="note-item ${i === state.noteIdx ? "active" : ""}" data-i="${i}">
-      <div class="ni-times">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 更新 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
+      <div class="ni-times">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
       <div class="ni-title">${n.pinned ? '<span class="pin">置顶</span>' : ""}${unseenBadge(n)}${esc(n.title)}</div>
       <div class="ni-meta"><span class="h">♥ ${fmt(n.likes)}</span><span>💬 ${fmt(n.commentCount)}</span></div>
     </div>`).join("");
@@ -1254,14 +1306,36 @@ document.querySelectorAll("#sideswitch button").forEach(b => {
   b.onclick = () => setSide(b.dataset.s);
 });
 
-renderBloggerSelect();
+state.blogger = (blogHist()[0]) || (D.bloggers[0] || {}).name || "";
+if ($("#bq")) $("#bq").value = state.blogger;
 resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
 renderAll();
 
-$("#tlupdated").textContent = D.builtAt ? "更新于 " + D.builtAt : "";
+$("#tlupdated").textContent = D.builtAt ? "抓取于 " + D.builtAt : "";
 
-$("#bsel").onchange = (e) => { state.blogger = e.target.value; state.noteIdx = 0; resetCommits(currentNote()); renderAll(); };
+const _bq = $("#bq");
+if (_bq) {
+  _bq.addEventListener("focus", () => renderBloggerSearch(_bq.value === state.blogger ? "" : _bq.value));
+  _bq.addEventListener("input", () => renderBloggerSearch(_bq.value));
+  _bq.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const first = document.querySelector("#bsug .bsug-item");
+      if (first) pickBlogger(first.dataset.name);
+      else if (D.bloggers.some(b => b.name === _bq.value.trim())) pickBlogger(_bq.value.trim());
+    } else if (e.key === "Escape") {
+      $("#bsug").classList.remove("show");
+      _bq.value = state.blogger;
+    }
+  });
+}
+document.addEventListener("click", (e) => {
+  const box = $("#bsug");
+  if (!box) return;
+  const item = e.target.closest && e.target.closest(".bsug-item");
+  if (item) { pickBlogger(item.dataset.name); return; }
+  if (!e.target.closest || !e.target.closest(".bsearch")) box.classList.remove("show");
+});
 document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
   state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
 });
@@ -1297,10 +1371,13 @@ HTML = """<!DOCTYPE html>
 <div class="app">
   <aside class="side">
     <div class="side-top">
+      <div class="bsearch">
+        <input id="bq" type="text" placeholder="搜索博主" autocomplete="off" spellcheck="false">
+        <div class="bsug" id="bsug"></div>
+      </div>
       <div class="bcard" id="bcard"></div>
-      <select id="bsel"></select>
       <div class="sortbar">
-        <button data-s="update">按更新时间</button>
+        <button data-s="update">按抓取时间</button>
         <button data-s="publish">按发布时间</button>
       </div>
     </div>
@@ -1313,7 +1390,7 @@ HTML = """<!DOCTYPE html>
         <a class="tl-link" id="tllink" href="#" target="_blank" rel="noopener">在小红书打开 ↗</a>
         <span class="tl-updated" id="tlupdated"></span>
       </div>
-      <div class="tl-h"><span class="dot"></span>变更记录</div>
+      <div class="tl-h"><span class="dot"></span>抓取记录</div>
       <button class="fbtn" id="fbtn">
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
         <span class="lbl" id="flbl"></span><span class="x" id="fclear">×</span>
