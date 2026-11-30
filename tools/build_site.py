@@ -1423,7 +1423,8 @@ function renderCal() {
   $("#calbody").innerHTML = `<div class="cal-top"><button class="cal-nav" data-nav="-1">‹</button>
     <div class="cal-t">${y} 年 ${m + 1} 月</div><button class="cal-nav" data-nav="1">›</button></div>
     <div class="cal-grid">${dow}${body}</div>`;
-  $("#calbody").querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
+  $("#calbody").querySelectorAll("[data-nav]").forEach(b => b.onclick = (ev) => {
+    ev.stopPropagation();     // 重渲染会让被点节点脱离，冒泡到 document 会被当成“点外部”
     let nm = state.cal.m + Number(b.dataset.nav), ny = state.cal.y;
     if (nm < 0) { nm = 11; ny--; } if (nm > 11) { nm = 0; ny++; }
     state.cal.m = nm; state.cal.y = ny; renderCal();
