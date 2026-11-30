@@ -322,7 +322,7 @@ CSS = r"""
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
  background:#f2f2f5;color:#1d1d1f;font-size:14px;-webkit-font-smoothing:antialiased}
-.app{display:grid;grid-template-columns:252px minmax(0,1fr) 274px;height:100vh;height:100dvh;overflow:hidden}
+.app{display:grid;grid-template-columns:252px minmax(0,1fr) 308px;height:100vh;height:100dvh;overflow:hidden}
 .scroll{overflow-y:auto;height:100%}
 .scroll::-webkit-scrollbar{width:7px}
 .scroll::-webkit-scrollbar-thumb{background:#d8d8de;border-radius:7px}
@@ -465,10 +465,15 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .tip-v b{font-weight:650;color:#1d1d1f;margin-left:2px}
 .ch-t{font-size:13px;font-weight:650;color:#1d1d1f;margin-bottom:9px;display:flex;align-items:center;gap:6px}
 .charts .fbtn{margin:0 0 9px}
-.ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:12px;min-width:0}
+.ch-scroll{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;
+ scrollbar-width:none;-ms-overflow-style:none}
+.ch-scroll::-webkit-scrollbar{height:0;display:none}
+.ch-inner{display:flex;flex-direction:column;height:100%;min-width:100%}
+.ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:10px;min-width:0}
 .ch-row:last-child{margin-bottom:0}
-.ch-lab{font-size:11px;color:#a8a8b4;flex:none;width:13px;text-align:center}
-.ch-svg{flex:1 1 0;min-width:0;width:auto;height:100%;display:block}
+.ch-lab{font-size:11px;color:#a8a8b4;flex:none;width:13px;text-align:center;
+ position:sticky;left:0;background:#fff;z-index:2}
+.ch-svg{flex:1 1 0;min-width:0;width:auto;height:100%;display:block;overflow:hidden}
 .ch-val{flex:none;font-size:10.5px;color:#8a8a96;min-width:34px;text-align:right;
  font-variant-numeric:tabular-nums}
 .ch-empty{font-size:11.5px;color:#bcbcc6;padding:6px 0}
@@ -1290,10 +1295,22 @@ function renderCharts() {
     label: label2, vals: hist.map(h => Number(h[key]) || 0), times: hist.map(h => h.t || "")
   }));
 
-  box.innerHTML = head + btn + series.map(s =>
-    '<div class="ch-row"><span class="ch-lab">' + s.label + '</span>' +
-    '<svg class="ch-svg"></svg></div>').join("") + '<div class="ch-tip" id="chtip"></div>';
+  box.innerHTML = head + btn +
+    '<div class="ch-scroll" id="chscroll"><div class="ch-inner" id="chinner">' +
+    series.map(s =>
+      '<div class="ch-row"><span class="ch-lab">' + s.label + '</span>' +
+      '<svg class="ch-svg"></svg></div>').join("") +
+    "</div></div>" + '<div class="ch-tip" id="chtip"></div>';
   bindChartFilter();
+
+  // 点少时铺满，点多时按最小间距撑开，允许横向滑动看完整数据
+  const scroller = $("#chscroll"), inner = $("#chinner");
+  const minStep = 26;
+  const needW = Math.max(140, (series[0].vals.length - 1) * minStep + 24);
+  inner.style.width = Math.max(scroller.clientWidth, needW) + "px";
+  if (isMobile() && scroller.scrollWidth > scroller.clientWidth) {
+    scroller.scrollLeft = scroller.scrollWidth;   // 手机默认停在最新数据
+  }
 
   const tip = $("#chtip");
   let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
@@ -1318,7 +1335,8 @@ function renderCharts() {
     const min = Math.min(...s.vals), max = Math.max(...s.vals);
     // 波动太小时按最大值 8% 铺开，别把 1-2 个数的变化画成大起大落
     const span = Math.max(1, max - min, max * 0.08);
-    const padv = 7;
+    // 左右各留 14px，给平滑曲线留出转弯空间，避免贴边或被裁
+    const padv = Math.min(14, Math.max(8, w * 0.06));
     // 等距排列：数据点已按小时补全，横轴均匀更好读
     const X = i => s.vals.length > 1 ? padv + (i / (s.vals.length - 1)) * (w - padv * 2) : w / 2;
     const Y = v => (h - padv) - ((v - min) / span) * (h - padv * 2);
