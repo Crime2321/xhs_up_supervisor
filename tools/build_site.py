@@ -513,10 +513,10 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .cal-day.edge{background:#ff2442;color:#fff;font-weight:600}
 .cal-day.today::after{content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:#ff2442}
 .cal-day.edge.today::after{background:#fff}
-.cal-act{display:flex;gap:6px;margin-top:9px}
-.cal-act button{flex:1;border-radius:7px;border:1px solid #ececf1;background:#fff;padding:5px;font-size:11px;cursor:pointer;font-family:inherit;color:#4a4a55}
-.cal-act button.p{background:#ff2442;border-color:#ff2442;color:#fff;font-weight:600}
-.cal-hint{font-size:10px;color:#b0b0b8;margin-top:7px;text-align:center}
+.cal-presets{display:flex;gap:5px;margin-top:9px}
+.cal-presets button{flex:1;border-radius:7px;border:1px solid #ececf1;background:#fff;padding:5px 2px;
+ font-size:10.5px;cursor:pointer;font-family:inherit;color:#4a4a55;white-space:nowrap}
+.cal-presets button:hover{background:#fff2f4;border-color:#ffd0d7;color:#e01a37}
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:90;cursor:zoom-out;padding:20px}
 .lb.show{display:flex}
 .lb img{max-width:100%;max-height:100%;object-fit:contain}
@@ -1218,6 +1218,7 @@ function bucketize(hist, bh) {
 function chartRangeMs() {
   const now = Date.now();
   const r = state.chartRange || {};
+  if (r.all) return [-Infinity, Infinity];
   const end = r.end ? r.end.getTime() + 86400000 - 1 : now;
   const start = r.start ? r.start.getTime() : now - 86400000;
   return [start, end];
@@ -1268,11 +1269,12 @@ function renderCharts() {
     const t = bucketTimeMs(p.t);
     return t >= rs && t <= re;
   });
-  const label = (state.chartRange && state.chartRange.start)
-    ? (fmtDay(state.chartRange.start) === fmtDay(state.chartRange.end || state.chartRange.start)
-        ? fmtDay(state.chartRange.start)
-        : fmtDay(state.chartRange.start) + " ~ " + fmtDay(state.chartRange.end || state.chartRange.start))
-    : "近 24 小时";
+  const label = (state.chartRange && state.chartRange.all) ? "全部"
+    : (state.chartRange && state.chartRange.start)
+      ? (fmtDay(state.chartRange.start) === fmtDay(state.chartRange.end || state.chartRange.start)
+          ? fmtDay(state.chartRange.start)
+          : fmtDay(state.chartRange.start) + " ~ " + fmtDay(state.chartRange.end || state.chartRange.start))
+      : "近 24 小时";
   const btn = '<button class="fbtn" id="cfbtn"><span class="lbl" id="cflbl">' + esc(label) +
     '</span><span class="x" id="cfclear">' + (state.chartRange ? "×" : "") + "</span></button>";
   if (!hist.length) {
@@ -1436,11 +1438,28 @@ function renderCal() {
     renderCal();
     applyCal();    // 选完第二天才应用并关闭
   });
-  $("#calhint").textContent = state.cal.start
-    ? (state.cal.end && state.cal.end !== state.cal.start
-        ? state.cal.start + " ~ " + state.cal.end
-        : state.cal.start + " 起")
-    : "";
+}
+
+function applyPreset(kind) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let start = null, end = null, all = false;
+  if (kind === "24h") { start = new Date(now.getTime() - 86400000); end = now; }
+  else if (kind === "today") { start = today; end = today; }
+  else if (kind === "5d") { start = new Date(today.getTime() - 4 * 86400000); end = today; }
+  else { all = true; }
+
+  if (state.calTarget === "chart") {
+    state.chartRange = all ? { all: true } : { start, end };
+    renderCharts();
+  } else {
+    state.filter.start = all ? null : fmtDay(start);
+    state.filter.end = all ? null : fmtDay(end);
+    renderTimeline();
+  }
+  state.cal.start = null;
+  state.cal.end = null;
+  $("#calpop").classList.remove("show");
 }
 
 function applyCal() {
@@ -1610,16 +1629,15 @@ document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
 });
 $("#fbtn").onclick = (e) => { e.stopPropagation(); openCal("tl", e.currentTarget); };
 $("#fclear").onclick = (e) => { e.stopPropagation(); state.filter.start = null; state.filter.end = null; renderTimeline(); };
-$("#calapply").onclick = () => applyCal();
-$("#calclear").onclick = () => {
-  state.cal.start = null; state.cal.end = null;
-  if (state.calTarget === "chart") { state.chartRange = null; renderCharts(); }
-  else { state.filter.start = null; state.filter.end = null; renderTimeline(); }
-  $("#calpop").classList.remove("show");
-};
+$("#calapply") && ($("#calapply").onclick = () => applyCal());
+document.querySelectorAll(".cal-presets button").forEach(b => b.onclick = (ev) => {
+  ev.stopPropagation();
+  applyPreset(b.dataset.p);
+});
 document.addEventListener("click", (e) => {
   const pop = $("#calpop");
-  if (pop.classList.contains("show") && !pop.contains(e.target) && !$("#fbtn").contains(e.target)) pop.classList.remove("show");
+  if (pop.classList.contains("show") && !pop.contains(e.target) && !$("#fbtn").contains(e.target)
+      && !($("#cfbtn") && $("#cfbtn").contains(e.target))) pop.classList.remove("show");
 });
 $("#lb").onclick = () => $("#lb").classList.remove("show");
 document.addEventListener("keydown", (e) => {
@@ -1685,8 +1703,12 @@ HTML = """<!DOCTYPE html>
 </div>
 <div class="calpop" id="calpop">
   <div id="calbody"></div>
-  <div class="cal-act"><button id="calclear">清除</button><button class="p" id="calapply">应用</button></div>
-  <div class="cal-hint" id="calhint"></div>
+  <div class="cal-presets">
+    <button data-p="24h">近24小时</button>
+    <button data-p="today">当日</button>
+    <button data-p="5d">近5日</button>
+    <button data-p="all">全部</button>
+  </div>
 </div>
 <div class="lb" id="lb"><img id="lbimg" src="" alt=""></div>
 <script>const DATA = __DATA__;</script>
