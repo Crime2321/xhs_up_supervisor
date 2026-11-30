@@ -531,9 +531,10 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:80;background:#fff;border-radius:16px 16px 0 0;
  box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:14px 16px 22px;transform:translateY(100%);transition:transform .2s;display:none}
 .sheet.show{transform:none;display:block}
-.sheet .sh-t{font-size:13px;font-weight:650;margin-bottom:10px}
-.sheet button{width:100%;padding:12px;margin-bottom:8px;border-radius:10px;border:1px solid #ececf1;background:#fafafb;
- font-size:13.5px;font-family:inherit;color:#33333a}
+.sheet .sh-t{font-size:12.5px;font-weight:650;margin-bottom:8px}
+.sheet button{width:100%;padding:10px;margin-bottom:6px;border-radius:9px;border:1px solid #ececf1;background:#fafafb;
+ font-size:13px;font-family:inherit;color:#33333a}
+.sheet button:last-child{margin-bottom:0}
 .sheet button:active{background:#f0f0f4}
 .sheet .cancel{background:#fff;border-color:#e6e6ec;color:#8a8a96}
 @media (max-width:1024px){
@@ -1171,8 +1172,8 @@ function renderTimeline() {
       e.dataTransfer.setData("text/plain", el.dataset.h);
       e.dataTransfer.effectAllowed = "copy";
     });
-    el.addEventListener("click", () => {
-      if (isMobile()) openSheet(el.dataset.h);
+    el.addEventListener("click", (ev) => {
+      if (isMobile()) { ev.stopPropagation(); openSheet(el.dataset.h); }
     });
   });
 }
@@ -1640,7 +1641,12 @@ $("#sh-right").onclick = () => {
   if (pendingHash) { state.R = pendingHash; renderCompare(); renderTimeline(); }
   closeSheet();
 };
-$("#sh-cancel").onclick = closeSheet;
+// 点击弹层以外的地方即取消
+document.addEventListener("click", (e) => {
+  const sh = $("#sheet");
+  if (!sh || !sh.classList.contains("show")) return;
+  if (!sh.contains(e.target)) closeSheet();
+});
 document.querySelectorAll("#sideswitch button").forEach(b => {
   b.onclick = () => setSide(b.dataset.s);
 });
@@ -1750,7 +1756,6 @@ HTML = """<!DOCTYPE html>
 <div class="sheet" id="sheet">
   <button id="sh-left">设为基准</button>
   <button id="sh-right">设为对比</button>
-  <button class="cancel" id="sh-cancel">取消</button>
 </div>
 <div class="calpop" id="calpop">
   <div id="calbody"></div>
