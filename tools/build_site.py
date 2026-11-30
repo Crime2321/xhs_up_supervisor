@@ -1172,7 +1172,7 @@ function chartBucketHours(n) {
   const t = Date.parse(String(n.publishTime || "").replace(" ", "T"));
   if (!t) return 1;
   const days = (Date.now() - t) / 86400000;
-  return days <= 5 ? 1 : days <= 10 ? 6 : 24;
+  return days <= 5 ? 2 : days <= 10 ? 12 : 24;
 }
 
 function bucketize(hist, bh) {
@@ -1253,7 +1253,7 @@ function renderCharts() {
   const levelOf = (p) => {
     if (!pubMs) return 1;
     const age = (bucketTimeMs(p.t) - pubMs) / 86400000;
-    return age <= 5 ? 1 : age <= 10 ? 6 : 24;
+    return age <= 5 ? 2 : age <= 10 ? 12 : 24;
   };
   const bh = inRange.length ? Math.max(...inRange.map(levelOf)) : bhAge;
   box.dataset.bh = String(bh);     // 便于调试：当前横轴粒度（1/6/24 小时）
