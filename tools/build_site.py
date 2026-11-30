@@ -1362,8 +1362,9 @@ function renderCharts() {
         if (d < best) { best = d; idx = i; }
       });
       const p = pts[idx];
-      // 竖框以点为中心，宽度取平均点距的 70%
-      const bw = Math.max(6, Math.min((s.vals.length > 1 ? (w - padv * 2) / (s.vals.length - 1) : w) * 0.7, 30));
+      // 竖框宽度 = 该点与相邻点的中点间距，再放宽 12%，并保持以点为中心
+      let bw = (edges[idx][1] - edges[idx][0]) * 1.12;
+      bw = Math.max(8, Math.min(w, bw));
       const bLeft = Math.max(0, Math.min(w - bw, p.x - bw / 2));
       band.setAttribute("x", bLeft.toFixed(2));
       band.setAttribute("width", bw.toFixed(2));
