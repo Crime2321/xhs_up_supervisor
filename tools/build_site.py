@@ -465,10 +465,8 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .tip-v b{font-weight:650;color:#1d1d1f;margin-left:2px}
 .ch-t{font-size:13px;font-weight:650;color:#1d1d1f;margin-bottom:9px;display:flex;align-items:center;gap:6px}
 .charts .fbtn{margin:0 0 9px}
-.ch-scroll{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-y;
- scrollbar-width:none;-ms-overflow-style:none;cursor:grab}
-.ch-scroll::-webkit-scrollbar{height:0;display:none}
-.ch-inner{display:flex;flex-direction:column;height:100%;min-width:100%}
+.ch-scroll{flex:1;min-height:0;overflow:hidden;touch-action:pan-y}
+.ch-inner{display:flex;flex-direction:column;height:100%;width:100%}
 .ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:10px;min-width:0}
 .ch-row:last-child{margin-bottom:0}
 .ch-lab{font-size:11px;color:#a8a8b4;flex:none;width:13px;text-align:center;
@@ -1303,14 +1301,8 @@ function renderCharts() {
     "</div></div>" + '<div class="ch-tip" id="chtip"></div>';
   bindChartFilter();
 
-  // 点少时铺满，点多时按最小间距撑开，允许横向滑动看完整数据
+  // 图表始终适配容器宽度：点多了靠手指滑动查看各个点的数值，不做横向滚动
   const scroller = $("#chscroll"), inner = $("#chinner");
-  const minStep = 26;
-  const needW = Math.max(140, (series[0].vals.length - 1) * minStep + 24);
-  inner.style.width = Math.max(scroller.clientWidth, needW) + "px";
-  if (scroller.scrollWidth > scroller.clientWidth) {
-    scroller.scrollLeft = 0;      // 默认停在最早的一段，向左滑查看更新的数据
-  }
 
   const tip = $("#chtip");
   let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
@@ -1408,21 +1400,16 @@ function renderCharts() {
     svg.addEventListener("mousemove", showAt);
     svg.addEventListener("mouseleave", hideAt);
 
-    // 手指在曲线上滑动：跟随指出数值，同时横向滚动看更多数据
-    let tActive = false, tStartX = 0, tStartScroll = 0;
+    // 手指在曲线上滑动：跟随指出最近数据点的数值
+    let tActive = false;
     svg.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) return;
       tActive = true;
-      tStartX = e.touches[0].clientX;
-      tStartScroll = scroller.scrollLeft;
       showAt(e.touches[0]);
     }, { passive: true });
     svg.addEventListener("touchmove", (e) => {
       if (!tActive) return;
-      const t = e.touches[0];
-      const dx = t.clientX - tStartX;
-      if (Math.abs(dx) > 6) scroller.scrollLeft = tStartScroll - dx;
-      showAt(t);
+      showAt(e.touches[0]);
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
     svg.addEventListener("touchend", () => { tActive = false; hideAt(); }, { passive: true });
