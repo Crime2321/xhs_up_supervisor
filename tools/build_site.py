@@ -130,18 +130,25 @@ def load_notes(bdir):
 
 bloggers, notes = [], []
 if os.path.isdir(DATA_ROOT):
-    for bname in sorted(os.listdir(DATA_ROOT)):
+    # 博主展示顺序：按清单里的 sortKey（首字母），没有则用名字
+    order = {}
+    try:
+        for _b in json.load(open(os.path.join(DATA_ROOT, "博主清单.json"), encoding="utf-8")):
+            order[_b["name"]] = _b.get("sortKey") or _b["name"]
+    except Exception:
+        pass
+    dirs = [d for d in os.listdir(DATA_ROOT) if os.path.isdir(os.path.join(DATA_ROOT, d))]
+    dirs.sort(key=lambda d: (order.get(d, d), d))
+    for bname in dirs:
         bdir = os.path.join(DATA_ROOT, bname)
         if not os.path.isdir(bdir):
             continue
         info = parse_info(read(os.path.join(bdir, "博主信息.md")))
         info["name"] = bname
-        av = os.path.join(ROOT, "site", "avatar_%s.png" % bname)
-        if not os.path.isfile(av):
-            av = os.path.join(ROOT, "site", "avatar.png")
+        av = os.path.join(ROOT, "site", "avatar.png")
         if os.path.isfile(av):
             with open(av, "rb") as fh:
-                info["avatar"] = pool_bytes(fh.read(), os.path.basename(av))
+                info["avatar"] = pool_bytes(fh.read(), "avatar.png")
         bloggers.append(info)
         for n in load_notes(bdir):
             n["blogger"] = bname
@@ -334,17 +341,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .side{background:#fff;border-right:1px solid #ebebef;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .side-top{padding:14px 14px 11px;border-bottom:1px solid #f2f2f5}
 .bsearch{position:relative;margin-bottom:10px}
-.bq-ic{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:13px;height:13px;
- color:#a8a8b4;pointer-events:none}
-.bsearch input{width:100%;padding:7px 10px 7px 27px;border:1px solid #e6e6ec;border-radius:9px;
- font-size:12.5px;font-family:inherit;color:#26262e;background:#fafafb;outline:none}
-.bsearch input:focus{border-color:#ffd0d7;background:#fff;box-shadow:0 0 0 3px rgba(224,26,55,.08)}
-.bsug{position:absolute;left:0;right:0;top:34px;z-index:40;background:#fff;border:1px solid #ececf1;
- border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.1);padding:4px;display:none}
-.bsug.show{display:block}
-.bsug-item{padding:7px 9px;border-radius:7px;font-size:12.5px;color:#33333a;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bsug-item:hover{background:#fff2f4;color:#e01a37}
-.bsug-empty{padding:8px 9px;font-size:12px;color:#9a9aa6}
+.bselect{width:100%;padding:7px 8px;border:1px solid #e6e6ec;border-radius:9px;
+ font-size:12.5px;font-family:inherit;color:#26262e;background:#fafafb;outline:none;cursor:pointer}
+.bselect:focus{border-color:#ffd0d7;background-color:#fff;box-shadow:0 0 0 3px rgba(224,26,55,.08)}
 .bcard{display:flex;gap:10px;align-items:center;padding:8px;border-radius:11px;cursor:pointer;margin-bottom:11px}
 .bcard:hover{background:#faf8f9}
 .bav{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:linear-gradient(135deg,#ff8a9b,#ff2442)}
@@ -703,49 +702,19 @@ function diffSummary(base, cur) {
 }
 
 /* ---------- sidebar ---------- */
-const BHIST = "xhs_blogger_hist_v1";
-function blogHist() {
-  try {
-    const v = JSON.parse(localStorage.getItem(BHIST));
-    return Array.isArray(v) ? v.filter(x => D.bloggers.some(b => b.name === x)) : [];
-  } catch (e) { return []; }
-}
-function pushHist(name) {
-  const h = blogHist().filter(x => x !== name);
-  h.unshift(name);
-  try { localStorage.setItem(BHIST, JSON.stringify(h.slice(0, 8))); } catch (e) {}
-}
-function renderBloggerSearch(query) {
-  const q = (query || "").trim();
-  const box = $("#bsug");
-  if (!box) return;
-  let items;
-  if (q) {
-    items = D.bloggers.filter(b => b.name.includes(q));
-  } else {
-    const seen2 = new Set();
-    items = [];
-    for (const name of blogHist()) {
-      const b = D.bloggers.find(x => x.name === name);
-      if (b && !seen2.has(b.name)) { items.push(b); seen2.add(b.name); }
-    }
-    for (const b of D.bloggers) if (!seen2.has(b.name)) items.push(b);
-  }
-  if (!items.length) {
-    box.innerHTML = '<div class="bsug-empty">没有匹配的博主</div>';
-  } else {
-    box.innerHTML = items.slice(0, 8).map(b =>
-      '<div class="bsug-item" data-name="' + esc(b.name) + '">' + esc(b.name) + "</div>").join("");
-  }
-  box.classList.add("show");
+function renderBloggerSelect() {
+  const sel = $("#bsel");
+  if (!sel) return;
+  sel.innerHTML = D.bloggers.map(b =>
+    '<option value="' + esc(b.name) + '">' + esc(b.name) + "</option>").join("");
+  sel.value = state.blogger;
+  sel.onchange = () => pickBlogger(sel.value);
 }
 function pickBlogger(name) {
   if (!D.bloggers.some(b => b.name === name)) return;
   state.blogger = name;
-  pushHist(name);
-  const q = $("#bq");
-  if (q) q.value = name;
-  $("#bsug").classList.remove("show");
+  const sel = $("#bsel");
+  if (sel) sel.value = name;
   state.noteIdx = 0;
   resetCommits(currentNote());
   renderAll();
@@ -1201,7 +1170,7 @@ function chartBucketHours(n) {
   const t = Date.parse(String(n.publishTime || "").replace(" ", "T"));
   if (!t) return 1;
   const days = (Date.now() - t) / 86400000;
-  return days <= 5 ? 2 : days <= 10 ? 12 : 24;
+  return days <= 5 ? 1 : days <= 10 ? 6 : 24;
 }
 
 function bucketize(hist, bh) {
@@ -1282,7 +1251,7 @@ function renderCharts() {
   const levelOf = (p) => {
     if (!pubMs) return 1;
     const age = (bucketTimeMs(p.t) - pubMs) / 86400000;
-    return age <= 5 ? 2 : age <= 10 ? 12 : 24;
+    return age <= 5 ? 1 : age <= 10 ? 6 : 24;
   };
   const bh = inRange.length ? Math.max(...inRange.map(levelOf)) : bhAge;
   box.dataset.bh = String(bh);     // 便于调试：当前横轴粒度（1/6/24 小时）
@@ -1692,37 +1661,14 @@ document.querySelectorAll("#sideswitch button").forEach(b => {
   b.onclick = () => setSide(b.dataset.s);
 });
 
-state.blogger = (blogHist()[0]) || (D.bloggers[0] || {}).name || "";
-if ($("#bq")) $("#bq").value = state.blogger;
+state.blogger = state.blogger || (D.bloggers[0] || {}).name || "";
 attachNoteSwipe();
+renderBloggerSelect();
 resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
 renderAll();
 
 $("#tlupdated").textContent = D.builtAt ? "抓取于 " + D.builtAt : "";
-
-const _bq = $("#bq");
-if (_bq) {
-  _bq.addEventListener("focus", () => renderBloggerSearch(_bq.value === state.blogger ? "" : _bq.value));
-  _bq.addEventListener("input", () => renderBloggerSearch(_bq.value));
-  _bq.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      const first = document.querySelector("#bsug .bsug-item");
-      if (first) pickBlogger(first.dataset.name);
-      else if (D.bloggers.some(b => b.name === _bq.value.trim())) pickBlogger(_bq.value.trim());
-    } else if (e.key === "Escape") {
-      $("#bsug").classList.remove("show");
-      _bq.value = state.blogger;
-    }
-  });
-}
-document.addEventListener("click", (e) => {
-  const box = $("#bsug");
-  if (!box) return;
-  const item = e.target.closest && e.target.closest(".bsug-item");
-  if (item) { pickBlogger(item.dataset.name); return; }
-  if (!e.target.closest || !e.target.closest(".bsearch")) box.classList.remove("show");
-});
 document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
   state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
 });
@@ -1757,9 +1703,7 @@ HTML = """<!DOCTYPE html>
   <aside class="side">
     <div class="side-top">
       <div class="bsearch">
-        <svg class="bq-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>
-        <input id="bq" type="text" placeholder="搜索博主" autocomplete="off" spellcheck="false">
-        <div class="bsug" id="bsug"></div>
+        <select id="bsel" class="bselect"></select>
       </div>
       <div class="bcard" id="bcard"></div>
       <div class="sortbar">
