@@ -190,6 +190,37 @@ def old_snapshot(ndir):
     return out
 
 
+def append_history(ndir, note, min_gap=3000):
+    """把当前赞藏评追加到历史；数据没变也补点，保证曲线在时间轴上连续。
+
+    同一小时内重复检查不重复记点（min_gap 秒）。
+    """
+    if not ndir or not os.path.isdir(ndir):
+        return False
+    hp = os.path.join(ndir, "数据", "历史.json")
+    try:
+        hist = json.load(open(hp, encoding="utf-8"))
+        if not isinstance(hist, list):
+            hist = []
+    except Exception:
+        hist = []
+    now = datetime.now(TZ)
+    if hist:
+        try:
+            last = datetime.strptime(hist[-1].get("t", ""), "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+            if (now - last).total_seconds() < min_gap:
+                return False
+        except Exception:
+            pass
+    ii = note.get("interactInfo", {})
+    hist.append({"t": now.strftime("%Y-%m-%d %H:%M:%S"),
+                 "赞": num(ii.get("likedCount")),
+                 "藏": num(ii.get("collectedCount")),
+                 "评": num(ii.get("commentCount"))})
+    json.dump(hist[-800:], open(hp, "w", encoding="utf-8"), ensure_ascii=False)
+    return True
+
+
 def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     """抓完整内容并落盘，返回 (folder, ok, changes)。"""
     txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
@@ -249,19 +280,8 @@ def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     json.dump(data, open(os.path.join(ndir, "数据", "数据.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
 
-    # 赞藏评历史，供页面画趋势曲线
-    hist_path = os.path.join(ndir, "数据", "历史.json")
-    try:
-        hist = json.load(open(hist_path, encoding="utf-8"))
-        if not isinstance(hist, list):
-            hist = []
-    except Exception:
-        hist = []
-    hist.append({"t": data["抓取时间"],
-                 "赞": num(ii.get("likedCount")),
-                 "藏": num(ii.get("collectedCount")),
-                 "评": num(ii.get("commentCount"))})
-    json.dump(hist[-600:], open(hist_path, "w", encoding="utf-8"), ensure_ascii=False)
+    # 赞藏评历史，供页面画趋势曲线（每次抓取都补点，保证时间轴连续）
+    append_history(ndir, note)
     open(os.path.join(ndir, "数据", "原始JSON.json"), "w", encoding="utf-8").write(txt)
     open(os.path.join(ndir, "文字", "标题.txt"), "w", encoding="utf-8").write(title)
     open(os.path.join(ndir, "文字", "正文.txt"), "w", encoding="utf-8").write(desc)
@@ -337,6 +357,7 @@ def main():
     idx = next_index()
     changed = []       # 内容变化（标题/正文/标签/图片）
     data_only = []     # 只有赞藏评变化
+    hist_added = 0     # 数据没变但补了历史点
 
     # ---- 按发布天数分片：≤5 天每小时，5-10 天每 6 小时，>10 天每天 ----
     tier = 1
@@ -394,6 +415,10 @@ def main():
             if age_days(rec) <= 10:
                 data_only.append((n, fp, folder))
                 log("  data-only %s %s->%s" % (n["title"][:14], rec.get("数据指纹"), dat))
+        elif folder and age_days(rec) <= 10:
+            # 数据没变也补一个历史点，曲线在时间轴上才连续
+            if append_history(os.path.join(BASE, folder), note):
+                hist_added += 1
         rec["待写数据指纹"] = list(dat)
         time.sleep(0.8)
 
@@ -474,10 +499,10 @@ def main():
                "details": details,
                "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")},
               open("/tmp/refresh_result.json", "w", encoding="utf-8"), ensure_ascii=False)
-    log("DONE tier=%d notes=%d folders=%d changed=%d dataOnly=%d"
-        % (tier, len(notes), len(tracked), len(changed), len(data_only)))
-    if changed or data_only:
-        sys.exit(10)      # 10 = 有变化（含仅数据），供流水线判断是否需要重建发布
+    log("DONE tier=%d notes=%d folders=%d changed=%d dataOnly=%d histAdded=%d"
+        % (tier, len(notes), len(tracked), len(changed), len(data_only), hist_added))
+    if changed or data_only or hist_added:
+        sys.exit(10)      # 10 = 有变化（含仅数据/补历史点），供流水线判断是否需要重建发布
 
 
 if __name__ == "__main__":

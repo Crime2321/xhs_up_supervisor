@@ -1223,7 +1223,12 @@ function renderCharts() {
     // 波动太小时按最大值 8% 铺开，别把 1-2 个数的变化画成大起大落
     const span = Math.max(1, max - min, max * 0.08);
     const padv = 7;
-    const X = i => s.vals.length > 1 ? padv + (i / (s.vals.length - 1)) * (w - padv * 2) : w / 2;
+    // 横轴按真实时间比例：间隔多久就拉多长
+    const ts = s.times.map(t => Date.parse(String(t).replace(" ", "T")) || 0);
+    const t0 = ts[0], tN = ts[ts.length - 1];
+    const X = i => (tN > t0)
+      ? padv + ((ts[i] - t0) / (tN - t0)) * (w - padv * 2)
+      : w / 2;
     const Y = v => (h - padv) - ((v - min) / span) * (h - padv * 2);
     const pts = s.vals.map((v, i) => ({ x: X(i), y: Y(v) }));
     const path = chartPath(pts);
@@ -1247,8 +1252,13 @@ function renderCharts() {
 
     svg.addEventListener("mousemove", (e) => {
       const r = svg.getBoundingClientRect();
-      const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
-      const idx = Math.round(ratio * (s.vals.length - 1));
+      const mx = ((e.clientX - r.left) / Math.max(1, r.width)) * w;
+      // 找离鼠标最近的真实数据点
+      let idx = 0, best = Infinity;
+      pts.forEach((pt, i) => {
+        const d = Math.abs(pt.x - mx);
+        if (d < best) { best = d; idx = i; }
+      });
       const p = pts[idx];
       const bLeft = edges[idx][0], bRight = edges[idx][1];
       band.setAttribute("x", Math.max(0, bLeft).toFixed(2));
