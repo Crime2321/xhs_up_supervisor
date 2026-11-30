@@ -34,6 +34,7 @@ MANIFEST = os.path.join(BASE, "笔记时间清单.json")
 TRACKED = os.path.join(BASE, "追踪清单.json")
 MCP = "http://127.0.0.1:18060/mcp"
 UID = "66df17dd000000001d031af8"
+CFG_TOKEN = ""
 
 
 def use_blogger(name):
@@ -46,6 +47,8 @@ def use_blogger(name):
     MANIFEST = os.path.join(BASE, "笔记时间清单.json")
     TRACKED = os.path.join(BASE, "追踪清单.json")
     UID = cfg["uid"]
+    global CFG_TOKEN
+    CFG_TOKEN = cfg.get("token", "")
     return cfg
 TZ = timezone(timedelta(hours=8))
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -378,7 +381,7 @@ def run_current():
 
     # 笔记列表（标题 + token）
     notes = []
-    tok_any = next((v.get("token") for v in manifest.values() if v.get("token")), "")
+    tok_any = next((v.get("token") for v in manifest.values() if v.get("token")), "") or CFG_TOKEN
     txt, err = tool("user_profile", {"user_id": UID, "xsec_token": tok_any})
     if not err:
         try:
@@ -398,6 +401,8 @@ def run_current():
     changed = []       # 内容变化（标题/正文/标签/图片）
     data_only = []     # 只有赞藏评变化
     hist_added = 0     # 数据没变但补了历史点
+    old_skipped = 0    # 超过 10 天、未落盘的笔记
+    old_streak = 0
 
     # ---- 按发布天数分片：≤5 天每 2 小时；5-10 天每 12 小时；>10 天不再监控 ----
     tier = 1
@@ -448,6 +453,20 @@ def run_current():
         folder = rec.get("folder") or find_folder(n["id"])
         if folder:
             rec["folder"] = folder
+        if not folder and age_days(rec) > 10:
+            # 首次抓取遇到 10 天以上的笔记：只登记，不落盘（不在监控范围）
+            rec["内容指纹"] = fp
+            rec["folder"] = ""
+            old_skipped += 1
+            old_streak += 1
+            log("  skip(>10d) %s" % n["title"][:16])
+            time.sleep(0.8)
+            # 列表按时间倒序，连续 3 篇超期说明后面都更旧，直接结束
+            if old_streak >= 3:
+                log("  stop scanning: %d consecutive notes older than 10 days" % old_streak)
+                break
+            continue
+        old_streak = 0
         if fp != rec.get("内容指纹") or not folder:
             changed.append((n, fp, folder))
             log("  CHANGED %s" % n["title"][:20])
@@ -539,8 +558,8 @@ def run_current():
                "details": details,
                "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")},
               open("/tmp/refresh_result_%s.json" % os.path.basename(BASE), "w", encoding="utf-8"), ensure_ascii=False)
-    log("DONE tier=%d notes=%d folders=%d changed=%d dataOnly=%d histAdded=%d"
-        % (tier, len(notes), len(tracked), len(changed), len(data_only), hist_added))
+    log("DONE tier=%d notes=%d folders=%d changed=%d dataOnly=%d histAdded=%d skippedOld=%d"
+        % (tier, len(notes), len(tracked), len(changed), len(data_only), hist_added, old_skipped))
     if changed or data_only or hist_added:
         sys.exit(10)      # 10 = 有变化（含仅数据/补历史点），供流水线判断是否需要重建发布
 
