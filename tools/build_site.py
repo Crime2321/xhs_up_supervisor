@@ -465,8 +465,8 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .tip-v b{font-weight:650;color:#1d1d1f;margin-left:2px}
 .ch-t{font-size:13px;font-weight:650;color:#1d1d1f;margin-bottom:9px;display:flex;align-items:center;gap:6px}
 .charts .fbtn{margin:0 0 9px}
-.ch-scroll{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;
- scrollbar-width:none;-ms-overflow-style:none}
+.ch-scroll{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-y;
+ scrollbar-width:none;-ms-overflow-style:none;cursor:grab}
 .ch-scroll::-webkit-scrollbar{height:0;display:none}
 .ch-inner{display:flex;flex-direction:column;height:100%;min-width:100%}
 .ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:10px;min-width:0}
@@ -502,7 +502,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .badge.D{background:#fdeaea;color:#c02b2b}
 .tl-empty{padding:26px 8px;text-align:center;color:#b0b0b8;font-size:11.5px;line-height:1.8}
 
-.calpop{position:fixed;z-index:60;background:#fff;border:1px solid #e6e6ec;border-radius:12px;
+.calpop{position:fixed;z-index:120;background:#fff;border:1px solid #e6e6ec;border-radius:12px;
  box-shadow:0 12px 40px rgba(0,0,0,.15);padding:11px;width:258px;display:none}
 .calpop.show{display:block}
 .cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
@@ -1308,8 +1308,8 @@ function renderCharts() {
   const minStep = 26;
   const needW = Math.max(140, (series[0].vals.length - 1) * minStep + 24);
   inner.style.width = Math.max(scroller.clientWidth, needW) + "px";
-  if (isMobile() && scroller.scrollWidth > scroller.clientWidth) {
-    scroller.scrollLeft = scroller.scrollWidth;   // 手机默认停在最新数据
+  if (scroller.scrollWidth > scroller.clientWidth) {
+    scroller.scrollLeft = 0;      // 默认停在最早的一段，向左滑查看更新的数据
   }
 
   const tip = $("#chtip");
@@ -1360,10 +1360,10 @@ function renderCharts() {
     const band = svg.querySelector(".hband");
     const hdot = svg.querySelector(".hdot");
 
-    svg.addEventListener("mousemove", (e) => {
+    const showAt = (ev) => {
       const r = svg.getBoundingClientRect();
-      const mx = ((e.clientX - r.left) / Math.max(1, r.width)) * w;
-      // 找离鼠标最近的真实数据点
+      const mx = ((ev.clientX - r.left) / Math.max(1, r.width)) * w;
+      // 找离手指/鼠标最近的真实数据点
       let idx = 0, best = Infinity;
       pts.forEach((pt, i) => {
         const d = Math.abs(pt.x - mx);
@@ -1386,9 +1386,9 @@ function renderCharts() {
       tip.classList.add("show");
       const br = box.getBoundingClientRect();
       const tw = tip.offsetWidth, th = tip.offsetHeight;
-      let x = e.clientX - br.left + 14;
-      let y = e.clientY - br.top + 14;
-      if (x + tw > br.width - 8) x = e.clientX - br.left - tw - 14;
+      let x = ev.clientX - br.left + 14;
+      let y = ev.clientY - br.top + 14;
+      if (x + tw > br.width - 8) x = ev.clientX - br.left - tw - 14;
       if (y + th > br.height - 8) y = br.height - th - 8;
       tx = Math.max(4, x);
       ty = Math.max(4, y);
@@ -1397,12 +1397,35 @@ function renderCharts() {
         tip.style.transform = "translate3d(" + cx.toFixed(2) + "px," + cy.toFixed(2) + "px,0)";
       }
       if (!raf) raf = requestAnimationFrame(ease);
-    });
-    svg.addEventListener("mouseleave", () => {
+    };
+    const hideAt = () => {
       tip.classList.remove("show");
       band.setAttribute("opacity", "0");
       hdot.setAttribute("opacity", "0");
-    });
+    };
+
+    svg.addEventListener("mousemove", showAt);
+    svg.addEventListener("mouseleave", hideAt);
+
+    // 手指在曲线上滑动：跟随指出数值，同时横向滚动看更多数据
+    let tActive = false, tStartX = 0, tStartScroll = 0;
+    svg.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      tActive = true;
+      tStartX = e.touches[0].clientX;
+      tStartScroll = scroller.scrollLeft;
+      showAt(e.touches[0]);
+    }, { passive: true });
+    svg.addEventListener("touchmove", (e) => {
+      if (!tActive) return;
+      const t = e.touches[0];
+      const dx = t.clientX - tStartX;
+      if (Math.abs(dx) > 6) scroller.scrollLeft = tStartScroll - dx;
+      showAt(t);
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    svg.addEventListener("touchend", () => { tActive = false; hideAt(); }, { passive: true });
+    svg.addEventListener("touchcancel", () => { tActive = false; hideAt(); }, { passive: true });
   });
 }
 
