@@ -1268,13 +1268,22 @@ function renderCharts() {
     box.innerHTML = head + '<div class="ch-empty">数据点不足，等待后续抓取</div>';
     return;
   }
-  const bh = chartBucketHours(n || {});
-  const all = bucketize(raw, bh);
+  const bhAge = chartBucketHours(n || {});
   const [rs, re] = chartRangeMs();
-  const hist = all.filter(p => {
+  const inRange = raw.filter(p => {
     const t = bucketTimeMs(p.t);
     return t >= rs && t <= re;
   });
+  // 区间内出现过哪一级的数据，就用哪一级渲染（优先级：天 > 6 小时 > 小时）
+  const pubMs = Date.parse(String((n || {}).publishTime || "").replace(" ", "T")) || 0;
+  const levelOf = (p) => {
+    if (!pubMs) return 1;
+    const age = (bucketTimeMs(p.t) - pubMs) / 86400000;
+    return age <= 5 ? 1 : age <= 10 ? 6 : 24;
+  };
+  const bh = inRange.length ? Math.max(...inRange.map(levelOf)) : bhAge;
+  box.dataset.bh = String(bh);     // 便于调试：当前横轴粒度（1/6/24 小时）
+  const hist = bucketize(inRange, bh);
   const CH_PRESET = { "24h": "近24小时", today: "当日", "5d": "近5日", all: "全部" };
   const label = (state.chartRange && state.chartRange.preset) ? CH_PRESET[state.chartRange.preset]
     : (state.chartRange && state.chartRange.start)
