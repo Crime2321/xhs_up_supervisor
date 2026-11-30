@@ -1168,6 +1168,19 @@ function renderTimeline() {
     });
   });
 }
+function chartPath(pts) {
+  if (pts.length < 2) return "";
+  let d = "M" + pts[0].x + "," + pts[0].y;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+    d += "C" + c1x.toFixed(2) + "," + c1y.toFixed(2) + " " +
+         c2x.toFixed(2) + "," + c2y.toFixed(2) + " " + p2.x.toFixed(2) + "," + p2.y.toFixed(2);
+  }
+  return d;
+}
+
 function renderCharts() {
   const box = $("#charts");
   if (!box) return;
@@ -1181,31 +1194,54 @@ function renderCharts() {
   const series = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label, key]) => ({
     label, vals: hist.map(h => Number(h[key]) || 0), times: hist.map(h => h.t || "")
   }));
-  const rows = series.map(({ label, vals }) => {
-    const min = Math.min(...vals), max = Math.max(...vals);
-    // 幅度太小时按最大值 8% 铺开，避免 1-2 个单位的波动画成大起大落
-    const span = Math.max(1, max - min, max * 0.08);
-    const pad = (span - (max - min)) / 2;
-    const px = i => vals.length > 1 ? (i / (vals.length - 1)) * 100 : 50;
-    const py = v => 26 - ((v - min + pad) / span) * 22 - 2;
-    const pts = vals.map((v, i) => px(i).toFixed(2) + "," + py(v).toFixed(2)).join(" ");
-    const dot = vals.length === 1
-      ? `<circle cx="${px(0).toFixed(2)}" cy="${py(vals[0]).toFixed(2)}" r="1.6" fill="#e01a37"/>`
-      : "";
-    return `<div class="ch-row"><span class="ch-lab">${label}</span>` +
-      `<svg class="ch-svg" viewBox="0 0 100 26" preserveAspectRatio="none">` +
-      `<polyline points="${pts}" fill="none" stroke="#e01a37" stroke-width="1.4" ` +
-      `stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${dot}</svg></div>`;
-  }).join("");
-  box.innerHTML = head + rows + '<div class="ch-tip" id="chtip"></div>';
+
+  box.innerHTML = head + series.map(s =>
+    '<div class="ch-row"><span class="ch-lab">' + s.label + '</span>' +
+    '<svg class="ch-svg"></svg></div>').join("") + '<div class="ch-tip" id="chtip"></div>';
 
   const tip = $("#chtip");
-  box.querySelectorAll(".ch-svg").forEach((svg, si) => {
+
+  box.querySelectorAll(".ch-row").forEach((row, si) => {
+    const svg = row.querySelector(".ch-svg");
     const s = series[si];
+    const w = Math.max(40, svg.clientWidth || row.clientWidth - 21);
+    const h = Math.max(18, svg.clientHeight || 60);
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+
+    const min = Math.min(...s.vals), max = Math.max(...s.vals);
+    // 波动太小时按最大值 8% 铺开，别把 1-2 个数的变化画成大起大落
+    const span = Math.max(1, max - min, max * 0.08);
+    const padv = 7;
+    const X = i => s.vals.length > 1 ? padv + (i / (s.vals.length - 1)) * (w - padv * 2) : w / 2;
+    const Y = v => (h - padv) - ((v - min) / span) * (h - padv * 2);
+    const pts = s.vals.map((v, i) => ({ x: X(i), y: Y(v) }));
+    const path = chartPath(pts);
+    const stepW = s.vals.length > 1 ? (w - padv * 2) / (s.vals.length - 1) : w;
+
+    svg.innerHTML =
+      '<rect class="hband" x="0" y="0" width="0" height="' + h + '" fill="rgba(224,26,55,.07)" opacity="0"/>' +
+      (path ? '<path d="' + path + '" fill="none" stroke="#e01a37" stroke-width="1.5" ' +
+              'stroke-linecap="round" stroke-linejoin="round"/>' : "") +
+      (pts.length === 1 ? '<circle cx="' + pts[0].x.toFixed(2) + '" cy="' + pts[0].y.toFixed(2) +
+                          '" r="2.6" fill="#e01a37"/>' : "") +
+      '<circle class="hdot" cx="0" cy="0" r="3.2" fill="#e01a37" opacity="0"/>';
+
+    const band = svg.querySelector(".hband");
+    const hdot = svg.querySelector(".hdot");
+
     svg.addEventListener("mousemove", (e) => {
       const r = svg.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
       const idx = Math.round(ratio * (s.vals.length - 1));
+      const p = pts[idx];
+      const bw = Math.max(8, Math.min(stepW * 0.85, 30));
+      band.setAttribute("x", Math.max(0, Math.min(w - bw, p.x - bw / 2)).toFixed(2));
+      band.setAttribute("width", bw.toFixed(2));
+      band.setAttribute("opacity", "1");
+      hdot.setAttribute("cx", p.x.toFixed(2));
+      hdot.setAttribute("cy", p.y.toFixed(2));
+      hdot.setAttribute("opacity", "1");
+
       tip.innerHTML = '<div class="tip-t">' + esc(s.times[idx]) + "</div>" +
         '<div class="tip-v"><i></i>' + s.label + " <b>" + s.vals[idx] + "</b></div>";
       tip.classList.add("show");
@@ -1218,7 +1254,11 @@ function renderCharts() {
       tip.style.left = Math.max(4, x) + "px";
       tip.style.top = Math.max(4, y) + "px";
     });
-    svg.addEventListener("mouseleave", () => tip.classList.remove("show"));
+    svg.addEventListener("mouseleave", () => {
+      tip.classList.remove("show");
+      band.setAttribute("opacity", "0");
+      hdot.setAttribute("opacity", "0");
+    });
   });
 }
 
