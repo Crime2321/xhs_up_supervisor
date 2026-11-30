@@ -1185,16 +1185,46 @@ function chartPath(pts) {
   return d;
 }
 
+function chartBucketHours(n) {
+  // 按发布天数决定整张图的粒度：≤5 天按小时，5-10 天按 6 小时，>10 天按天
+  const t = Date.parse(String(n.publishTime || "").replace(" ", "T"));
+  if (!t) return 1;
+  const days = (Date.now() - t) / 86400000;
+  return days <= 5 ? 1 : days <= 10 ? 6 : 24;
+}
+
+function bucketize(hist, bh) {
+  // 把历史点按当前粒度归并：同一格取最后一个观测值
+  const map = new Map();
+  for (const p of hist) {
+    const t = String(p.t || "");
+    if (t.length < 10) continue;
+    let key, label;
+    if (bh >= 24) {
+      key = t.slice(0, 10);
+      label = key;
+    } else {
+      const hh = Math.floor(Number(t.slice(11, 13) || 0) / bh) * bh;
+      key = t.slice(0, 10) + " " + String(hh).padStart(2, "0");
+      label = key + ":00";
+    }
+    map.set(key, { t: label, 赞: p["赞"], 藏: p["藏"], 评: p["评"] });
+  }
+  return [...map.values()].sort((a, b) => String(a.t).localeCompare(String(b.t)));
+}
+
 function renderCharts() {
   const box = $("#charts");
   if (!box) return;
   const n = currentNote();
-  const hist = ((n && n.history) || []).filter(h => h && h.t);
+  const raw = ((n && n.history) || []).filter(h => h && h.t);
   const head = '<div class="ch-t">数据趋势</div>';
-  if (!hist.length) {
+  if (!raw.length) {
     box.innerHTML = head + '<div class="ch-empty">数据点不足，等待后续抓取</div>';
     return;
   }
+  const bh = chartBucketHours(n || {});
+  const hist = bucketize(raw, bh);
   const series = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label, key]) => ({
     label, vals: hist.map(h => Number(h[key]) || 0), times: hist.map(h => h.t || "")
   }));
