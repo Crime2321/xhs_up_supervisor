@@ -452,7 +452,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .fbtn.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37}
 .fbtn .lbl{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fbtn .x{color:#b8b8c0;font-size:13px}
-.tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0}
+.tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0;overscroll-behavior:contain}
 .charts{flex:1 1 50%;min-height:230px;border-top:1px solid #f0f0f4;padding:13px 14px 16px;
  display:flex;flex-direction:column;justify-content:center;background:#fff;overflow:hidden;position:relative}
 .ch-tip{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .1s;
