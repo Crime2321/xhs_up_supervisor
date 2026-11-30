@@ -1227,12 +1227,8 @@ function renderCharts() {
     // 波动太小时按最大值 8% 铺开，别把 1-2 个数的变化画成大起大落
     const span = Math.max(1, max - min, max * 0.08);
     const padv = 7;
-    // 横轴按真实时间比例：间隔多久就拉多长
-    const ts = s.times.map(t => Date.parse(String(t).replace(" ", "T")) || 0);
-    const t0 = ts[0], tN = ts[ts.length - 1];
-    const X = i => (tN > t0)
-      ? padv + ((ts[i] - t0) / (tN - t0)) * (w - padv * 2)
-      : w / 2;
+    // 等距排列：数据点已按小时补全，横轴均匀更好读
+    const X = i => s.vals.length > 1 ? padv + (i / (s.vals.length - 1)) * (w - padv * 2) : w / 2;
     const Y = v => (h - padv) - ((v - min) / span) * (h - padv * 2);
     const pts = s.vals.map((v, i) => ({ x: X(i), y: Y(v) }));
     const path = chartPath(pts);
@@ -1264,9 +1260,11 @@ function renderCharts() {
         if (d < best) { best = d; idx = i; }
       });
       const p = pts[idx];
-      const bLeft = edges[idx][0], bRight = edges[idx][1];
-      band.setAttribute("x", Math.max(0, bLeft).toFixed(2));
-      band.setAttribute("width", Math.max(2, bRight - bLeft).toFixed(2));
+      // 竖框以点为中心，宽度取平均点距的 70%
+      const bw = Math.max(6, Math.min((s.vals.length > 1 ? (w - padv * 2) / (s.vals.length - 1) : w) * 0.7, 30));
+      const bLeft = Math.max(0, Math.min(w - bw, p.x - bw / 2));
+      band.setAttribute("x", bLeft.toFixed(2));
+      band.setAttribute("width", bw.toFixed(2));
       band.setAttribute("opacity", "1");
       hdot.setAttribute("cx", p.x.toFixed(2));
       hdot.setAttribute("cy", p.y.toFixed(2));
