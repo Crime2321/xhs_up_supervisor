@@ -392,7 +392,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .diffchip.has{background:#dafbe1;border-color:#a7e3b8;color:#116329;font-weight:600}
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
-.pmedia{position:relative;width:100%;aspect-ratio:3/4;max-height:820px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.pmedia{position:relative;width:100%;max-width:780px;aspect-ratio:4/3;margin:0 auto;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 .mtrack{display:flex;width:100%;height:100%;transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
 .mtrack img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
 .pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
@@ -442,7 +442,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
 .tl-link{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8a96;
  text-decoration:none;border:1px solid #ececf1;border-radius:7px;padding:4px 9px;background:#fafafb}
 .tl-link:hover{color:#e01a37;border-color:#ffd0d7;background:#fff7f8}
-.tl-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tl-topline{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px}
 .tl-updated{font-size:10.5px;color:#b0b0b8;white-space:nowrap}
 .tl-tip{font-size:10.5px;color:#b0b0b8;margin-top:5px;line-height:1.5}
 .fbtn{margin-top:9px;width:100%;display:flex;align-items:center;gap:6px;background:#fafafb;border:1px solid #ececf1;
@@ -548,7 +548,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
   .sideswitch button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
   .main{padding-top:92px}
   .pmedia,.pinfo{touch-action:pan-y}
-  .pmedia{max-height:62vh}
+  .pmedia{max-width:none}
   .pinfo{padding:14px 14px 30px}
 }
 """
