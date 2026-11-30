@@ -268,10 +268,15 @@ def append_history(ndir, note, bucket_hours=1):
 
 def export_note(nid, tok, title, pinned, idx, folder_hint=""):
     """抓完整内容并落盘，返回 (folder, ok, changes)。"""
-    txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
-                                        "load_all_comments": False})
+    txt, err = None, True
+    for attempt in range(3):
+        txt, err = tool("get_feed_detail", {"feed_id": nid, "xsec_token": tok,
+                                            "load_all_comments": False})
+        if not err:
+            break
+        log("  detail error(%d/3): %s" % (attempt + 1, (txt or "")[:100]))
+        time.sleep(3 + attempt * 4)
     if err:
-        log("  detail error: %s" % txt[:120])
         return folder_hint, False, []
     obj = json.loads(txt)
     note = obj["data"]["note"]
@@ -433,11 +438,16 @@ def run_current():
     log("tier %d: checking %d / %d notes" % (tier, len(selected), len(notes)))
 
     for n in selected:
-        light, err = tool("get_feed_detail", {"feed_id": n["id"], "xsec_token": n["token"],
-                                              "load_all_comments": False})
+        light, err = None, True
+        for attempt in range(3):
+            light, err = tool("get_feed_detail", {"feed_id": n["id"], "xsec_token": n["token"],
+                                                  "load_all_comments": False})
+            if not err:
+                break
+            log("  light fail(%d/3) %s: %s" % (attempt + 1, n["title"][:14], (light or "")[:60]))
+            time.sleep(2 + attempt * 3)
         if err:
-            log("  light fail %s: %s" % (n["title"][:14], light[:60]))
-            time.sleep(1.0)
+            log("  skip %s: 连续 3 次抓取失败" % n["title"][:14])
             continue
         try:
             note = json.loads(light)["data"]["note"]
