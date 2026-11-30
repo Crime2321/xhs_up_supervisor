@@ -22,6 +22,16 @@ def read(path, default=""):
         return default
 
 
+TAG_TOKEN_RE = re.compile(r"#[^#\s]+\[话题\]#")
+
+
+def clean_body(s):
+    """去掉正文里的 #标签[话题]# 片段：标签已经有单独的胶囊展示，正文再出现就重复了。"""
+    s = TAG_TOKEN_RE.sub("", s or "")
+    s = re.sub(r"[ \t]+\n", "\n", s)
+    return re.sub(r"\n{3,}", "\n\n", s).strip()
+
+
 def mime_of(path):
     ext = os.path.splitext(path)[1].lower().lstrip(".")
     return {"webp": "image/webp", "png": "image/png",
@@ -91,7 +101,7 @@ def build_note(ndir, folder, extra):
         "collects": meta.get("收藏数", ""), "commentCount": meta.get("评论总数", ""),
         "shares": meta.get("分享数", ""), "tags": tags,
         "author": meta.get("作者", ""), "crawlTime": meta.get("抓取时间", ""),
-        "content": read(os.path.join(ndir, "文字", "正文.txt")),
+        "content": clean_body(read(os.path.join(ndir, "文字", "正文.txt"))),
         "images": imgs,
     }
 
@@ -241,7 +251,7 @@ for c in commits:
         except Exception:
             meta = {}
         tags = [t.strip() for t in show("文字/标签.txt").decode("utf-8", "replace").splitlines() if t.strip()]
-        content = show("文字/正文.txt").decode("utf-8", "replace")
+        content = clean_body(show("文字/正文.txt").decode("utf-8", "replace"))
         imgs = []
         for path in sorted(files):
             if path.startswith("图片/"):
