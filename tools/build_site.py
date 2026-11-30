@@ -392,7 +392,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .diffchip.has{background:#dafbe1;border-color:#a7e3b8;color:#116329;font-weight:600}
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
-.pmedia{position:relative;height:46vh;min-height:280px;max-height:560px;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.pmedia{position:relative;height:58vh;min-height:320px;max-height:780px;background:#0e0e10;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 .mtrack{display:flex;width:100%;height:100%;transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
 .mtrack img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
 .pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
@@ -546,7 +546,7 @@ mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacit
   .sideswitch button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
   .main{padding-top:92px}
   .pmedia,.pinfo{touch-action:pan-y}
-  .pmedia{height:38vh;min-height:220px;max-height:460px}
+  .pmedia{height:48vh;min-height:260px;max-height:620px}
   .pinfo{padding:14px 14px 30px}
 }
 """
