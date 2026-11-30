@@ -5,6 +5,7 @@ set -uo pipefail
 
 REPO=/home/ubuntu/xhs_up_supervisor
 TIER="${1:-1}"
+BLOGGER="${2:-}"
 LOG=$REPO/logs/refresh.log
 LOCK=$REPO/logs/.refresh.lock
 MAX_TRY=3
@@ -26,7 +27,12 @@ attempt=1
 while [ "$attempt" -le "$MAX_TRY" ]; do
   say "--- tier $TIER attempt $attempt/$MAX_TRY ---"
 
-  python3 "$REPO/tools/refresh.py" --tier "$TIER" >>"$LOG" 2>&1
+  rm -f /tmp/refresh_result_*.json /tmp/refresh_result.json
+  if [ -n "$BLOGGER" ]; then
+    python3 "$REPO/tools/refresh.py" --tier "$TIER" --blogger "$BLOGGER" >>"$LOG" 2>&1
+  else
+    python3 "$REPO/tools/refresh.py" --tier "$TIER" >>"$LOG" 2>&1
+  fi
   rc=$?
 
   if [ "$rc" -eq 0 ]; then
