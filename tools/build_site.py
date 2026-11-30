@@ -1170,11 +1170,15 @@ function renderTimeline() {
 }
 function chartPath(pts) {
   if (pts.length < 2) return "";
+  const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
   let d = "M" + pts[0].x + "," + pts[0].y;
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+    // 控制点限制在相邻两点构成的矩形内，避免突变处过冲画出钩子
+    const c1x = clamp(p1.x + (p2.x - p0.x) / 6, p1.x, p2.x);
+    const c1y = clamp(p1.y + (p2.y - p0.y) / 6, p1.y, p2.y);
+    const c2x = clamp(p2.x - (p3.x - p1.x) / 6, p1.x, p2.x);
+    const c2y = clamp(p2.y - (p3.y - p1.y) / 6, p1.y, p2.y);
     d += "C" + c1x.toFixed(2) + "," + c1y.toFixed(2) + " " +
          c2x.toFixed(2) + "," + c2y.toFixed(2) + " " + p2.x.toFixed(2) + "," + p2.y.toFixed(2);
   }
