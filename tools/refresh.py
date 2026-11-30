@@ -389,7 +389,7 @@ def run_current():
             for i, f in enumerate(prof.get("feeds", [])):
                 notes.append({"id": f["id"], "token": f.get("xsecToken", ""),
                               "title": (f.get("noteCard") or {}).get("displayTitle", ""),
-                              "pinned": i == 0})
+                              "pinned": False})   # 接口不返回置顶标记，不能靠位置推断
         except Exception as e:
             log("profile parse fail: %s" % e)
     if not notes:
