@@ -17,6 +17,9 @@ import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from backfill_history import fill_history   # noqa: E402
+
 ROOT = "/home/ubuntu/xhs_up_supervisor"
 DATA_ROOT = os.path.join(ROOT, "data")
 CFG_PATH = os.path.join(DATA_ROOT, "博主清单.json")
@@ -262,6 +265,11 @@ def append_history(ndir, note, bucket_hours=1):
                  "赞": num(ii.get("likedCount")),
                  "藏": num(ii.get("collectedCount")),
                  "评": num(ii.get("commentCount"))})
+    # 补全之前的断档：中间格做线性插值，尾部断档等处用最后一个真实值先占位
+    try:
+        hist, _add, _itp = fill_history(hist, max(1, bucket_hours), now=now, tz=TZ)
+    except Exception as e:
+        log("  backfill skip: %s" % e)
     json.dump(hist[-800:], open(hp, "w", encoding="utf-8"), ensure_ascii=False)
     return True
 
@@ -436,6 +444,32 @@ def run_current():
     else:
         selected = []          # 10 天以上的笔记不再监控
     log("tier %d: checking %d / %d notes" % (tier, len(selected), len(notes)))
+
+    # ---- 清单里有、这轮列表没返回的笔记 ----
+    # 常见原因：作者把笔记设为仅自己可见 / 删除 / 被限流不出现在主页列表。
+    # 这类笔记会静默地停止采集，历史曲线出现断档，必须显式记录。
+    live_ids = set(n["id"] for n in notes)
+    missing = []
+    for nid, rec in manifest.items():
+        if nid in live_ids:
+            continue
+        if not rec.get("folder"):
+            continue                      # 从未落盘过，不算丢
+        a = age_days(rec)
+        if a > 10:
+            continue                      # 已超监控期，本来就不查
+        missing.append((a, nid, rec.get("folder", ""), rec.get("title", "")))
+    if missing:
+        log("MISSING %d notes (in manifest, absent from list):" % len(missing))
+        for a, nid, folder, title in sorted(missing):
+            log("  MISSING %s age=%.2fd %s" % (nid, a, (title or folder)[:28]))
+        try:
+            json.dump([{"id": i, "ageDays": round(a, 2), "folder": f, "title": t}
+                       for a, i, f, t in sorted(missing)],
+                      open("/tmp/refresh_missing_%s.json" % os.path.basename(BASE), "w",
+                           encoding="utf-8"), ensure_ascii=False)
+        except Exception:
+            pass
 
     for n in selected:
         light, err = None, True

@@ -6,12 +6,21 @@ import json
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from backfill_history import fill_history, bucket_hours_for   # noqa: E402
 
 ROOT = "/home/ubuntu/xhs_up_supervisor"
 DATA_ROOT = os.path.join(ROOT, "data")
 OUT = os.path.join(ROOT, "site", "index.html")
 POOL = {}
+TZ = timezone(timedelta(hours=8))
+
+
+def log(msg):
+    print(msg, flush=True)
 
 
 def read(path, default=""):
@@ -100,11 +109,33 @@ def build_note(ndir, folder, extra):
         "ip": meta.get("IP属地", ""), "likes": meta.get("点赞数", ""),
         "collects": meta.get("收藏数", ""), "commentCount": meta.get("评论总数", ""),
         "shares": "",
-        "history": json.loads(read(os.path.join(ndir, "数据", "历史.json"), "[]") or "[]"), "tags": tags,
+        "history": load_history(ndir, meta.get("发布时间", extra.get("publishTime", ""))), "tags": tags,
         "author": meta.get("作者", ""), "crawlTime": meta.get("抓取时间", ""),
         "content": clean_body(read(os.path.join(ndir, "文字", "正文.txt"))),
         "images": imgs,
     }
+
+
+def load_history(ndir, publish_time):
+    """读历史曲线，顺手补全缺失的时间格。
+
+    补点带 "补": true，前端把它们相邻的线段画成虚线。
+    这里做补全而不是只读原因：任何一次页面重建都会自动修正所有断档，
+    不依赖刷数任务恰好选中某篇笔记。
+    """
+    try:
+        hist = json.loads(read(os.path.join(ndir, "数据", "历史.json"), "[]") or "[]")
+    except Exception:
+        return []
+    if not hist:
+        return []
+    try:
+        bh = bucket_hours_for(publish_time, now=datetime.now(TZ), tz=TZ)
+        new, _added, _total = fill_history(hist, bh, now=datetime.now(TZ), tz=TZ)
+        return new
+    except Exception as e:
+        log("history backfill skip %s: %s" % (os.path.basename(ndir), e))
+        return hist
 
 
 def load_notes(bdir):
@@ -1167,6 +1198,27 @@ function chartPath(pts) {
   return d;
 }
 
+// 按段生成路径：[{d, dashed}]。补点（该格无真实观测）左右相邻的段画虚线。
+function chartSegments(pts, flags) {
+  if (pts.length < 2) return [];
+  const clamp = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
+  const segs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1x = clamp(p1.x + (p2.x - p0.x) / 6, p1.x, p2.x);
+    const c1y = clamp(p1.y + (p2.y - p0.y) / 6, p1.y, p2.y);
+    const c2x = clamp(p2.x - (p3.x - p1.x) / 6, p1.x, p2.x);
+    const c2y = clamp(p2.y - (p3.y - p1.y) / 6, p1.y, p2.y);
+    const d = "M" + p1.x.toFixed(2) + "," + p1.y.toFixed(2) +
+              "C" + c1x.toFixed(2) + "," + c1y.toFixed(2) + " " +
+              c2x.toFixed(2) + "," + c2y.toFixed(2) + " " + p2.x.toFixed(2) + "," + p2.y.toFixed(2);
+    // 任一端是补点 → 这一段是推测出来的，画虚线
+    const dashed = !!(flags && (flags[i] || flags[i + 1]));
+    segs.push({ d, dashed });
+  }
+  return segs;
+}
+
 function chartBucketHours(n) {
   // 按发布天数决定整张图的粒度：≤5 天按小时，5-10 天按 6 小时，>10 天按天
   const t = Date.parse(String(n.publishTime || "").replace(" ", "T"));
@@ -1190,7 +1242,8 @@ function bucketize(hist, bh) {
       key = t.slice(0, 10) + " " + String(hh).padStart(2, "0");
       label = key + ":00";
     }
-    map.set(key, { t: label, 赞: p["赞"], 藏: p["藏"], 评: p["评"] });
+    // 补点标记：该格没有真实观测时 p.补 为 true，渲染时相邻线段画虚线
+    map.set(key, { t: label, 赞: p["赞"], 藏: p["藏"], 评: p["评"], 补: p["补"] === true });
   }
   return [...map.values()].sort((a, b) => String(a.t).localeCompare(String(b.t)));
 }
@@ -1316,7 +1369,13 @@ function renderCharts() {
     const X = i => s.vals.length > 1 ? padv + (i / (s.vals.length - 1)) * (w - padv * 2) : w / 2;
     const Y = v => (h - padv) - ((v - min) / span) * (h - padv * 2);
     const pts = s.vals.map((v, i) => ({ x: X(i), y: Y(v) }));
-    const path = chartPath(pts);
+    const flags = hist.map(h => h["补"] === true);
+    const segs = chartSegments(pts, flags);
+    const strokeAttr = ' fill="none" stroke="#e01a37" stroke-width="1.5" ' +
+                       'stroke-linecap="round" stroke-linejoin="round"';
+    const pathEls = segs.map(sg =>
+      '<path d="' + sg.d + '"' + strokeAttr +
+      (sg.dashed ? ' stroke-dasharray="4 3" opacity=".55"' : "") + '/>').join("");
     // 每个点负责的横向区间：与相邻点各占一半距离，点距越宽带越宽
     const edges = pts.map((p, i) => {
       const left = i === 0 ? 0 : (pts[i - 1].x + p.x) / 2;
@@ -1326,8 +1385,7 @@ function renderCharts() {
 
     svg.innerHTML =
       '<rect class="hband" x="0" y="0" width="0" height="' + h + '" fill="rgba(224,26,55,.07)" opacity="0"/>' +
-      (path ? '<path d="' + path + '" fill="none" stroke="#e01a37" stroke-width="1.5" ' +
-              'stroke-linecap="round" stroke-linejoin="round"/>' : "") +
+      pathEls +
       (pts.length === 1 ? '<circle cx="' + pts[0].x.toFixed(2) + '" cy="' + pts[0].y.toFixed(2) +
                           '" r="2.6" fill="#e01a37"/>' : "") +
       '<circle class="hdot" cx="0" cy="0" r="3.2" fill="#e01a37" opacity="0"/>';
@@ -1356,8 +1414,10 @@ function renderCharts() {
       hdot.setAttribute("cy", p.y.toFixed(2));
       hdot.setAttribute("opacity", "1");
 
-      tip.innerHTML = '<div class="tip-t">' + esc(s.times[idx]) + "</div>" +
-        '<div class="tip-v"><i></i>' + s.label + " <b>" + s.vals[idx] + "</b></div>";
+      tip.innerHTML = '<div class="tip-t">' + esc(s.times[idx]) + (flags[idx] ? " · 补" : "") + "</div>" +
+        '<div class="tip-v"><i' + (flags[idx] ? ' style="opacity:.45"' : "") + '></i>' +
+        s.label + " <b>" + s.vals[idx] + "</b>" +
+        (flags[idx] ? ' <span style="opacity:.5;font-size:11px">缺失推算</span>' : "") + "</div>";
       const firstShow = !tip.classList.contains("show");
       tip.classList.add("show");
       const br = box.getBoundingClientRect();
