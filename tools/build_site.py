@@ -626,7 +626,7 @@ const day = (s) => (s || "").slice(0, 10) || "—";
 const src = (k) => D.pool[k] || "";
 
 const state = { blogger: "", noteIdx: 0, sort: "update", filter: { start: null, end: null },
-                chartRange: null, calTarget: "tl",
+                chartRange: { preset: "all", all: true }, calTarget: "tl",
   cal: { y: null, m: null, start: null, end: null }, L: null, R: null, imgL: 0, imgR: 0 };
 
 const visibleNotes = () => {
@@ -1318,7 +1318,7 @@ function renderCharts() {
           ? fmtDay(state.chartRange.start)
           : fmtDay(state.chartRange.start) + " ~ " + fmtDay(state.chartRange.end || state.chartRange.start))
       : "近24小时";
-  const btn = '<button class="fbtn" id="cfbtn"><span class="lbl" id="cflbl">' + esc(label) +
+  const btn = '<button class="fbtn" id="cfbtn"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg><span class="lbl" id="cflbl">' + esc(label) +
     '</span><span class="x" id="cfclear">' + (state.chartRange ? "×" : "") + "</span></button>";
   if (!hist.length) {
     box.innerHTML = head + btn + '<div class="ch-empty">该时间段内没有数据</div>';
