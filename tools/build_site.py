@@ -793,7 +793,7 @@ function renderList() {
   if (!list.length) { $("#nlist").innerHTML = '<div class="tl-empty">没有笔记</div>'; return; }
   if (state.noteIdx >= list.length) state.noteIdx = 0;
   $("#nlist").innerHTML = list.map((n, i) => `
-    <div class="note-item ${i === state.noteIdx ? "active" : ""}" data-i="${i}">
+    <div class="note-item ${i === state.noteIdx ? "active" : ""}" data-i="${i}" data-anchor="note-item" data-nid="${esc(n.noteId || "")}">
       <div class="ni-times">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
       <div class="ni-title">${n.pinned ? '<span class="pin">置顶</span>' : ""}${unseenBadge(n)}${esc(n.title)}</div>
       <div class="ni-meta"><span class="h">♥ ${fmt(n.likes)}</span><span>💬 ${fmt(n.commentCount)}</span></div>
@@ -933,8 +933,8 @@ function cmBlock(c, removed, other, side, baseline) {
 function renderCompare() {
   const n = currentNote();
   if (!n) { $("#cmp").innerHTML = ""; return; }
-  $("#cmp").innerHTML = `<section class="pane" data-side="left">${paneHTML("left", state.L, n)}</section>
-    <section class="pane" data-side="right">${paneHTML("right", state.R, n)}</section>`;
+  $("#cmp").innerHTML = `<section class="pane" data-side="left" data-anchor="pane-left">${paneHTML("left", state.L, n)}</section>
+    <section class="pane" data-side="right" data-anchor="pane-right">${paneHTML("right", state.R, n)}</section>`;
   document.querySelectorAll(".pane").forEach(p => {
     p.addEventListener("dragover", e => { e.preventDefault(); p.classList.add("drag"); });
     p.addEventListener("dragleave", () => p.classList.remove("drag"));
@@ -1165,7 +1165,7 @@ function renderTimeline() {
       const flds = (ch.fields || []).join(" · ");
       const cls = c.hash === state.L ? "in-left" : c.hash === state.R ? "in-right" : "";
       const on = (c.hash === state.L || c.hash === state.R) ? "on" : "";
-      return `<div class="commit ${on}"><div class="ccard ${cls}" draggable="true" data-h="${esc(c.hash)}">
+      return `<div class="commit ${on}"><div class="ccard ${cls}" draggable="true" data-anchor="commit-card" data-h="${esc(c.hash)}">
         <div class="ctime-main">${esc(commitTime(c, n).slice(11, 16))}</div>
         <div class="csum">${badges}${flds ? " " + esc(flds) : ""}</div></div></div>`;
     }).join("");
@@ -1461,44 +1461,112 @@ function renderCharts() {
   });
 }
 
-function attachNoteSwipe() {
-  const main = document.querySelector(".main");
-  if (!main) return;
-  let sy = 0, sx = 0, st = 0, active = false;
+/* ---------- 行为埋点 ---------- */
+const UX = (() => {
+  const buf = [];
+  let sid = "anon";
+  try {
+    sid = localStorage.getItem("xhs_ux_sid") || "";
+    if (!sid) {
+      sid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      localStorage.setItem("xhs_ux_sid", sid);
+    }
+  } catch (e) {}
 
-  main.addEventListener("touchstart", (e) => {
-    if (!isMobile() || e.touches.length !== 1) return;
-    if (document.body.classList.contains("drawer-open")) return;
-    sy = e.touches[0].clientY;
-    sx = e.touches[0].clientX;
-    st = Date.now();
-    active = true;
-  }, { passive: true });
+  const now = () => Date.now();
+  function ctx() {
+    const n = currentNote() || {};
+    return { sid, blogger: state.blogger || "", note: n.noteId || n.folder || "",
+             vp: innerWidth + "x" + innerHeight, lang: navigator.language || "" };
+  }
+  function add(ev) {
+    if (buf.length > 500) buf.shift();
+    buf.push(ev);
+  }
+  function anchorOf(el) {
+    const a = el && el.closest && el.closest("[data-anchor]");
+    return a ? a.getAttribute("data-anchor") : "";
+  }
+  function send(final) {
+    if (!buf.length) return;
+    const body = JSON.stringify(Object.assign(ctx(), { events: buf.splice(0) }));
+    try {
+      if (final && navigator.sendBeacon) {
+        navigator.sendBeacon("/api/log", new Blob([body], { type: "application/json" }));
+        return;
+      }
+      fetch("/api/log", { method: "POST", headers: { "Content-Type": "application/json" },
+                          body, keepalive: true }).catch(() => {});
+    } catch (e) {}
+  }
 
-  main.addEventListener("touchend", (e) => {
-    if (!active) return;
-    active = false;
+  // 点击
+  document.addEventListener("click", (e) => {
+    add({ t: "click", a: anchorOf(e.target), x: Math.round(e.clientX), y: Math.round(e.clientY),
+          tag: (e.target.tagName || "").toLowerCase(), nid: (e.target.closest("[data-nid]") || {}).dataset?.nid || "" });
+  }, true);
+
+  // 拖动（鼠标/触摸统一用 pointer）
+  let pd = null;
+  document.addEventListener("pointerdown", (e) => {
+    pd = { x: e.clientX, y: e.clientY, t: now(), a: anchorOf(e.target) };
+  }, true);
+  document.addEventListener("pointerup", (e) => {
+    if (!pd) return;
+    const dx = e.clientX - pd.x, dy = e.clientY - pd.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+      add({ t: "drag", a: pd.a, dx: Math.round(dx), dy: Math.round(dy),
+            ms: now() - pd.t, tag: (e.target.tagName || "").toLowerCase() });
+    }
+    pd = null;
+  }, true);
+
+  // 滑动（触摸）
+  let ts0 = null;
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { ts0 = null; return; }
+    ts0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: now(), a: anchorOf(e.target) };
+  }, { capture: true, passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!ts0) return;
     const t = e.changedTouches[0];
-    const dy = t.clientY - sy, dx = t.clientX - sx;
-    if (Date.now() - st > 500) return;                    // 慢滑不切换
-    if (Math.abs(dy) < 90 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
+    const dx = t.clientX - ts0.x, dy = t.clientY - ts0.y;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+      add({ t: "swipe", a: ts0.a, dx: Math.round(dx), dy: Math.round(dy),
+            ms: now() - ts0.t, dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u") });
+    }
+    ts0 = null;
+  }, { capture: true, passive: true });
 
-    // 仅当内容已滚到边界时才切换，避免与滚动冲突
-    const pane = document.querySelector(".pane");
-    const atTop = pane ? pane.scrollTop <= 2 : true;
-    const atBottom = pane ? pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2 : true;
-    if (dy < 0 && !atBottom) return;                       // 上滑 → 下一篇（要求已到底）
-    if (dy > 0 && !atTop) return;                          // 下滑 → 上一篇（要求已到顶）
+  // 滚动（节流）
+  let lastScroll = 0;
+  document.addEventListener("scroll", (e) => {
+    const t = now();
+    if (t - lastScroll < 400) return;
+    lastScroll = t;
+    const el = e.target === document ? document.documentElement : e.target;
+    if (!(el instanceof Element)) return;
+    add({ t: "scroll", a: anchorOf(el) || (el.id ? "#" + el.id : el.className.toString().split(" ")[0]),
+          top: Math.round(el.scrollTop), h: Math.round(el.scrollHeight), vh: Math.round(el.clientHeight) });
+  }, true);
 
-    const list = visibleNotes();
-    const next = state.noteIdx + (dy < 0 ? 1 : -1);
-    if (next < 0 || next >= list.length) return;
-    state.noteIdx = next;
-    markSeen(currentNote());
-    resetCommits(currentNote());
-    renderList(); renderCompare(); renderTimeline();
-  }, { passive: true });
-}
+  // 切换博主 / 笔记
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "bsel") add({ t: "select", a: "blogger-select", v: e.target.value });
+  }, true);
+
+  // 页面可见性与离开
+  document.addEventListener("visibilitychange", () => {
+    add({ t: "vis", v: document.visibilityState });
+    if (document.visibilityState === "hidden") send(true);
+  });
+  window.addEventListener("pagehide", () => send(true));
+  setInterval(() => send(false), 5000);
+
+  add({ t: "view", w: innerWidth, h: innerHeight, dpr: window.devicePixelRatio || 1,
+        mobile: matchMedia("(max-width:1024px)").matches });
+  return { add, send };
+})();
 
 function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); }
 
@@ -1724,7 +1792,6 @@ document.querySelectorAll("#sideswitch button").forEach(b => {
 });
 
 state.blogger = state.blogger || (D.bloggers[0] || {}).name || "";
-attachNoteSwipe();
 renderBloggerSelect();
 resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
@@ -1765,12 +1832,12 @@ HTML = """<!DOCTYPE html>
   <aside class="side">
     <div class="side-top">
       <div class="bsearch">
-        <select id="bsel" class="bselect"></select>
+        <select id="bsel" class="bselect" data-anchor="blogger-select"></select>
       </div>
       <div class="bcard" id="bcard"></div>
       <div class="sortbar">
-        <button data-s="update">按抓取时间</button>
-        <button data-s="publish">按发布时间</button>
+        <button data-s="update" data-anchor="sort-update">按抓取时间</button>
+        <button data-s="publish" data-anchor="sort-publish">按发布时间</button>
       </div>
     </div>
     <div class="note-list" id="nlist"></div>
@@ -1782,13 +1849,13 @@ HTML = """<!DOCTYPE html>
         <span class="tl-updated" id="tlupdated"></span>
       </div>
       <div class="tl-h"><span class="dot"></span>抓取记录</div>
-      <button class="fbtn" id="fbtn">
+      <button class="fbtn" id="fbtn" data-anchor="filter-btn">
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
         <span class="lbl" id="flbl"></span><span class="x" id="fclear">×</span>
       </button>
     </div>
     <div class="tl-body" id="tlbody"></div>
-    <div class="charts" id="charts"></div>
+    <div class="charts" id="charts" data-anchor="chart-panel"></div>
   </aside>
 </div>
 <div class="mbar">
