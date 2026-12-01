@@ -17,9 +17,9 @@
       },
       "interactInfo": {
         "liked": false,
-        "likedCount": "528",
+        "likedCount": "534",
         "sharedCount": "",
-        "commentCount": "3",
+        "commentCount": "17",
         "collectedCount": "224",
         "collected": false
       },
@@ -27,15 +27,15 @@
         {
           "width": 1024,
           "height": 768,
-          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612010749/db9fa9e68832a44bd5ff8c55bc4e2073/notes_pre_post/1040g3k032870s36dn0005pi1tcthonervcgdiio!nd_dft_wgth_webp_3",
-          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612010749/48a540f999fb597bd580def85bc538c4/notes_pre_post/1040g3k032870s36dn0005pi1tcthonervcgdiio!nd_prv_wgth_webp_3",
+          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612010949/2a399d5eb565c9fb8a2a1196f51588a2/notes_pre_post/1040g3k032870s36dn0005pi1tcthonervcgdiio!nd_dft_wgth_webp_3",
+          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612010949/4e48665ee2e83c227e331acf590ab506/notes_pre_post/1040g3k032870s36dn0005pi1tcthonervcgdiio!nd_prv_wgth_webp_3",
           "livePhoto": true
         },
         {
           "width": 2560,
           "height": 1920,
-          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612010749/5ba39905918f0a9dbc7fdc1d709ab319/note_pre_post_uhdr/1040g3r83282i5s5mn8705pi1tcthonerbkfh6lo!nd_dft_wgth_webp_3",
-          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612010749/c19f619685fe69c82d546f7e89f6d2cf/note_pre_post_uhdr/1040g3r83282i5s5mn8705pi1tcthonerbkfh6lo!nd_prv_wgth_webp_3"
+          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612010949/e2e1d58ef4a35b770d7e454089a1b8f8/note_pre_post_uhdr/1040g3r83282i5s5mn8705pi1tcthonerbkfh6lo!nd_dft_wgth_webp_3",
+          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612010949/f96af7d275b54c8531a715347e2dba0c/note_pre_post_uhdr/1040g3r83282i5s5mn8705pi1tcthonerbkfh6lo!nd_prv_wgth_webp_3"
         }
       ]
     },
@@ -82,9 +82,194 @@
             "is_author",
             "user_top"
           ]
+        },
+        {
+          "id": "6b0e1f730000000031025a0a",
+          "noteId": "6b091660000000002a00d42b",
+          "content": "别删，刚好买了，三天后来反馈",
+          "likeCount": "0",
+          "createTime": 1796087667000,
+          "ipLocation": "广东",
+          "liked": false,
+          "userInfo": {
+            "userId": "5c19e4b60000000005033ab8",
+            "nickname": "钰呀",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "5",
+          "subComments": [
+            {
+              "id": "6b0e1f82000000003101dfdc",
+              "noteId": "6b091660000000002a00d42b",
+              "content": "大家蹲我，我说话很毒",
+              "likeCount": "0",
+              "createTime": 1796087682000,
+              "ipLocation": "广东",
+              "liked": false,
+              "userInfo": {
+                "userId": "5c19e4b60000000005033ab8",
+                "nickname": "钰呀",
+                "nickName": "",
+                "avatar": ""
+              },
+              "subCommentCount": "",
+              "subComments": null,
+              "showTags": []
+            }
+          ],
+          "showTags": []
+        },
+        {
+          "id": "6b0e2148000000002f02a0cb",
+          "noteId": "6b091660000000002a00d42b",
+          "content": "@点点 帮我蹲后续，两天后提醒看评论区",
+          "likeCount": "0",
+          "createTime": 1796088137000,
+          "ipLocation": "河北",
+          "liked": false,
+          "userInfo": {
+            "userId": "61bb3e13000000001000508e",
+            "nickname": "月落星辰🌟",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "1",
+          "subComments": [
+            {
+              "id": "6b0e2150000000003101052b",
+              "noteId": "6b091660000000002a00d42b",
+              "content": "收到✅ 两天后评论区喊你看钰呀的反馈～",
+              "likeCount": "0",
+              "createTime": 1796088145000,
+              "ipLocation": "",
+              "liked": false,
+              "userInfo": {
+                "userId": "6183ecf0000000001000a284",
+                "nickname": "点点",
+                "nickName": "",
+                "avatar": ""
+              },
+              "subCommentCount": "",
+              "subComments": null,
+              "showTags": []
+            }
+          ],
+          "showTags": []
+        },
+        {
+          "id": "6b0e1909000000002d0100c1",
+          "noteId": "6b091660000000002a00d42b",
+          "content": "@点点 帮我蹲后续，两天后提醒看评论区",
+          "likeCount": "0",
+          "createTime": 1796086025000,
+          "ipLocation": "河北",
+          "liked": false,
+          "userInfo": {
+            "userId": "6615959e000000000b033e79",
+            "nickname": "七七家",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "1",
+          "subComments": [
+            {
+              "id": "6b0e190d00000000310166ec",
+              "noteId": "6b091660000000002a00d42b",
+              "content": "收到✅ 已帮你定时，两天后评论区喊你来看～",
+              "likeCount": "0",
+              "createTime": 1796086029000,
+              "ipLocation": "",
+              "liked": false,
+              "userInfo": {
+                "userId": "6183ecf0000000001000a284",
+                "nickname": "点点",
+                "nickName": "",
+                "avatar": ""
+              },
+              "subCommentCount": "",
+              "subComments": null,
+              "showTags": []
+            }
+          ],
+          "showTags": []
+        },
+        {
+          "id": "6b0e2455000000003003fbb4",
+          "noteId": "6b091660000000002a00d42b",
+          "content": "蹲，评论区有后续通知我@点点",
+          "likeCount": "0",
+          "createTime": 1796088917000,
+          "ipLocation": "广东",
+          "liked": false,
+          "userInfo": {
+            "userId": "67860261000000000801a184",
+            "nickname": "不物于物",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "1",
+          "subComments": [
+            {
+              "id": "6b0e245a0000000031027f54",
+              "noteId": "6b091660000000002a00d42b",
+              "content": "收到啦～我帮你蹲后续！评论区有新反馈了第一时间来喊你 👀",
+              "likeCount": "0",
+              "createTime": 1796088922000,
+              "ipLocation": "",
+              "liked": false,
+              "userInfo": {
+                "userId": "6183ecf0000000001000a284",
+                "nickname": "点点",
+                "nickName": "",
+                "avatar": ""
+              },
+              "subCommentCount": "",
+              "subComments": null,
+              "showTags": []
+            }
+          ],
+          "showTags": []
+        },
+        {
+          "id": "6b0e1ccf000000002d00e304",
+          "noteId": "6b091660000000002a00d42b",
+          "content": "@点点 帮我收集使用者后续",
+          "likeCount": "0",
+          "createTime": 1796086991000,
+          "ipLocation": "天津",
+          "liked": false,
+          "userInfo": {
+            "userId": "5e267671000000000100801e",
+            "nickname": "我们会见面吗",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "1",
+          "subComments": [
+            {
+              "id": "6b0e1ce2000000002d021ff5",
+              "noteId": "6b091660000000002a00d42b",
+              "content": "这篇笔记推广的是一款韩国护肤品—— PO:DL 视黄醛毛孔修护霜 （胶囊面霜），主打夜间修护、抗老淡纹。以下是收集到的使用者后续反馈：\n【正面体验】\n保湿修护：多位用户反馈厚涂过夜后第二天皮肤软嫩、不干燥，敏感肌也能耐受，不含酒精香精\n妆前打底服帖：混油皮和干皮用户提到做妆前使用，粉底更服帖、不起皮卡粉，有\"抛光\"效果\n淡纹改善：有用户坚持使用后提到鼻翼干纹变浅、皮肤更弹润饱满\n温和不刺激：痘肌、敏肌用户反馈不闷痘、不泛红，卸妆后过敏起皮也能靠它修复\n【需要注意的点】\n质地偏黏：干皮和混油皮反馈质地黏但不油腻，夏天或湿热天气可能不太清爽\n季节适应性：有用户提到秋冬干季保湿力一般，需要搭配保湿产品\n使用手法：建议先全脸涂一层胶囊珠，再用针管局部加强法令纹、抬头纹等部位，厚涂过夜效果更明显\n【补充说明】\n这篇笔记的标签和作者在评论区提到，这款产品在国内几乎没有推广，属于韩国小众品牌，购买渠道以代购为主，价格大约 100～200 元 左右。另外笔记标签里还提到了\"haiwen\"，但评论区没有相关使用反馈，暂时无法确认是否为同一产品或关联项目。\n以上均为网友个人使用体验，实际效果因人而异，建议结合自身肤质参考。",
+              "likeCount": "0",
+              "createTime": 1796087010000,
+              "ipLocation": "",
+              "liked": false,
+              "userInfo": {
+                "userId": "6183ecf0000000001000a284",
+                "nickname": "点点",
+                "nickName": "",
+                "avatar": ""
+              },
+              "subCommentCount": "",
+              "subComments": null,
+              "showTags": []
+            }
+          ],
+          "showTags": []
         }
       ],
-      "cursor": "6b0d7b8c000000002d019968",
+      "cursor": "6b0e1ccf000000002d00e304",
       "hasMore": false
     }
   }
