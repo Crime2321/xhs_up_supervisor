@@ -238,7 +238,9 @@ def _version_state(commit_hash, prefix):
     tree = git("ls-tree", "-r", commit_hash, prefix + "/图片").strip()
     # 用 blob 哈希而不是文件名：图片换了内容，文件名还是 01.webp
     imgs = tuple(sorted(l.split()[2] for l in tree.splitlines() if l.strip()))
-    return (readf("文字/标题.txt").strip(), readf("文字/正文.txt"),
+    # 正文比对前去掉内联的 #标签[话题]#：标签变化只应记到「标签」上，
+    # 否则作者改个标签就会同时标成「正文」有更新
+    return (readf("文字/标题.txt").strip(), clean_body(readf("文字/正文.txt")),
             readf("文字/标签.txt"), imgs)
 
 
