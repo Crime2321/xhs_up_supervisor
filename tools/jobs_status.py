@@ -2,7 +2,7 @@
 """定时任务运行看板的数据层。
 
 按「时间范围」（小时粒度）输出每个任务在每个小时的运行状态：
-  done 已完成 / run 运行中 / late 到点未执行 / wait 未到时间 / none 该时段没有这个任务
+  done 已完成 / run 运行中 / late 到点未执行 / wait 未到时间 / none 该时段无此任务
 """
 import json
 import os
@@ -31,7 +31,6 @@ def _cron_hours(expr):
         if "/" in chunk:
             base, step = chunk.split("/", 1)
             step = int(step)
-            start = 0
             if "-" in base:
                 a, b = base.split("-", 1)
                 start, end = int(a), int(b)
@@ -89,7 +88,7 @@ def list_jobs():
         tier = "近期" if "近期" in name else "中期" if "中期" in name else "?"
         blogger = name.split("·")[1] if "·" in name else name
         out2.append({
-            "id": j.get("id"), "name": name, "blogger": blogger, "tier": tier,
+            "name": name, "blogger": blogger, "tier": tier,
             "schedule": sched, "minute": _cron_minute(sched),
             "hours": _cron_hours(sched), "paused": j.get("paused", False),
         })
@@ -98,7 +97,6 @@ def list_jobs():
 
 
 def _parse_log():
-    """整份日志 → 每次运行的 {date, blogger, tier, trigger, start, end}"""
     runs = []
     cur = None
     pat_trig = re.compile(r"\[(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)\] tier (\d) · (\S+) jitter")
@@ -140,7 +138,7 @@ def _dt(day, hms):
 def build(start=None, end=None):
     now = datetime.now(TZ)
     if not start:
-        start = (now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=23))
+        start = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
     if not end:
         end = now.replace(minute=0, second=0, microsecond=0)
 
@@ -148,42 +146,53 @@ def build(start=None, end=None):
     t = start
     while t <= end and len(slots) < MAX_SLOTS:
         slots.append({"d": t.strftime("%Y-%m-%d"), "h": t.hour,
-                      "label": t.strftime("%m-%d %H:00"), "ts": t.isoformat()})
+                      "label": t.strftime("%m-%d %H:00")})
         t += timedelta(hours=1)
 
     days = sorted({s["d"] for s in slots})
-    all_runs = [r for r in _parse_log() if r["date"] in days]
+    runs = [r for r in _parse_log() if r["date"] in days]
+    jobs = list_jobs()
 
-    def find_run(blogger, tier, sched, used):
-        best = None
-        for r in all_runs:
-            if id(r) in used:
+    # 1) 收集所有「任务格 × 运行」候选，按时间差绝对值排序
+    cands = []
+    for ji, j in enumerate(jobs):
+        tier_no = 1 if j["tier"] == "近期" else 2
+        for si, s in enumerate(slots):
+            if s["h"] not in j["hours"]:
                 continue
-            if not (blogger in r["blogger"] or r["blogger"] in blogger) or r["tier"] != tier:
-                continue
-            rt = _dt(r["date"], r["trigger"])
-            delta = (rt - sched).total_seconds() / 60.0
-            if -15 <= delta <= 180:
-                if best is None or abs(delta) < abs(best[0]):
-                    best = (delta, r)
-        return best[1] if best else None
+            sched = datetime.strptime("%s %02d:%02d:00" % (s["d"], s["h"], j["minute"]),
+                                      "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+            for rid, r in enumerate(runs):
+                if r["tier"] != tier_no:
+                    continue
+                if not (j["blogger"] in r["blogger"] or r["blogger"] in j["blogger"]):
+                    continue
+                delta = (_dt(r["date"], r["trigger"]) - sched).total_seconds() / 60.0
+                if -15 <= delta <= 180:
+                    cands.append((abs(delta), ji, si, rid))
+    cands.sort()
+
+    # 2) 贪心分配：一次运行只能填一个格子，优先填时间差最小的
+    assigned = {}
+    used_runs = set()
+    for _, ji, si, rid in cands:
+        if (ji, si) in assigned or rid in used_runs:
+            continue
+        assigned[(ji, si)] = rid
+        used_runs.add(rid)
 
     jobs_out = []
-    for j in list_jobs():
+    for ji, j in enumerate(jobs):
         cells = []
-        used = set()
-        tier_no = 1 if j["tier"] == "近期" else 2
-        for s in slots:
-            slot_dt = datetime.strptime("%s %02d:00:00" % (s["d"], s["h"]),
-                                        "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+        for si, s in enumerate(slots):
             if s["h"] not in j["hours"]:
                 cells.append({"status": "none"})
                 continue
-            sched = slot_dt.replace(minute=j["minute"])
-            r = find_run(j["blogger"], tier_no, sched, used)
-            if r:
-                used.add(id(r))
-            if r:
+            sched = datetime.strptime("%s %02d:%02d:00" % (s["d"], s["h"], j["minute"]),
+                                      "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+            rid = assigned.get((ji, si))
+            if rid is not None:
+                r = runs[rid]
                 if r.get("end"):
                     st = "done"
                 else:
@@ -208,7 +217,7 @@ def build(start=None, end=None):
         "to": end.strftime("%Y-%m-%d %H:00"),
         "slots": slots,
         "jobs": jobs_out,
-        "running": [r["blogger"] for r in all_runs if not r.get("end")],
+        "running": [r["blogger"] for r in runs if not r.get("end")],
     }
 
 
@@ -216,10 +225,6 @@ if __name__ == "__main__":
     import sys
     a = sys.argv[1] if len(sys.argv) > 1 else None
     b = sys.argv[2] if len(sys.argv) > 2 else None
-    s = datetime.strptime(a, "%Y-%m-%d %H") if a else None
-    e = datetime.strptime(b, "%Y-%m-%d %H") if b else None
-    if s:
-        s = s.replace(tzinfo=TZ)
-    if e:
-        e = e.replace(tzinfo=TZ)
+    s = datetime.strptime(a, "%Y-%m-%d %H").replace(tzinfo=TZ) if a else None
+    e = datetime.strptime(b, "%Y-%m-%d %H").replace(tzinfo=TZ) if b else None
     print(json.dumps(build(s, e), ensure_ascii=False))
