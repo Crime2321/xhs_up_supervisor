@@ -144,6 +144,17 @@ bash tools/refresh_pipeline.sh 1 小查饿了
 - 图片对象ID 取文件名部分（去掉 `?query` 和 `!format`），CDN 地址里的时间签名不能参与哈希
 - `变更时间` 记录内容真正变化的时刻，用于侧栏「抓取」标记与排序，不代表作者编辑时间
 
+## Git 推送
+
+远端配置为 **SSH over 443**，不是 HTTPS：
+
+```
+ssh://git@ssh.github.com:443/Crime2321/xhs_up_supervisor.git
+```
+
+原因：这台机器到 `github.com:443` 的 TLS 握手几乎不可用（`GnuTLS recv error (-110)`、
+连 140.82.x.x 各 IP 都超时），但 `ssh.github.com:443` 稳定可认证。切换后推送约 7 秒。
+
 ## 数据与构建约定
 
 - 笔记唯一标识是 `笔记ID`（noteId），目录名 `NN_标题` 只是别名；标题变化不改目录名，避免打断 git 历史
