@@ -122,9 +122,13 @@ def _parse_log():
                 cur["fails"] = (cur.get("fails") or 0) + 1
             if cur is not None and "&nbsp;" not in line and "连续 3 次抓取失败" in line:
                 cur["failed_notes"] = (cur.get("failed_notes") or 0) + 1
+            m_cu = re.search(r"catch-up: (\d+) registered", line)
+            if m_cu and cur is not None:
+                cur["catchup"] = int(m_cu.group(1))
             m_chk = re.search(r"checking (\d+) / (\d+) notes", line)
             if m_chk and cur is not None:
-                cur["planned"] = int(m_chk.group(1))
+                # checking 里混了补抓队列，应读数要减掉
+                cur["planned"] = max(0, int(m_chk.group(1)) - (cur.get("catchup") or 0))
             m = pat_start.search(line)
             if m and cur and not cur.get("start"):
                 cur["start"] = m.group(2)

@@ -136,14 +136,10 @@ function render() {
       const isNow = s.d === data.generated.slice(0, 10) && Number(nowKey) === s.h;
       const tip = j.blogger + " · " + j.tier + "\\n计划 " + s.d + " " + c.sched +
         (c.trigger ? "\\n触发 " + c.trigger : "\\n（未触发）") +
+        (c.total ? "\\n应读 " + c.total + " 篇 · 成功 " + c.ok + " 篇" : "") +
         (c.end ? "\\n完成 " + c.end : "") +
         (c.fails ? "\\n抓取失败 " + c.fails + " 次" : "") + "\\n状态 " + c.status;
-      let label;
-      if (c.status === "done" || c.status === "failed") {
-        label = (c.total ? c.ok + "/" + c.total : (c.trigger ? c.trigger.slice(0, 5) : ""));
-      } else {
-        label = c.trigger ? c.trigger.slice(0, 5) : (c.sched || "");
-      }
+      const label = c.trigger ? c.trigger.slice(0, 5) : (c.sched || "");
       rows.push('<div class="cell slot' + (isNow ? " nowcol" : "") + '" data-tip="' + tip + '">' +
         '<div class="blk s-' + c.status + '">' + label + "</div></div>");
     });
