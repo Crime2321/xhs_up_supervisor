@@ -40,6 +40,11 @@ UID = "66df17dd000000001d031af8"
 CFG_TOKEN = ""
 
 
+def _blog_name():
+    """当前正在处理的博主名（BASE 的目录名），避免把 DEFAULT_BLOG 写死进清单。"""
+    return os.path.basename(BASE)
+
+
 def use_blogger(name):
     """切换当前处理的博主：重设目录、清单与 UID。"""
     global BASE, MANIFEST, TRACKED, UID
@@ -443,6 +448,20 @@ def run_current():
         selected = [n for n in notes if 5 < age_days(manifest.get(n["id"], {})) <= 10]
     else:
         selected = []          # 10 天以上的笔记不再监控
+
+    # 已登记「超期不落盘」但又出现在列表里的笔记：它一定没被真正抓过正文，
+    # 光靠 tier 分片永远轮不到它（tier 判定只看发布天数）。必须无条件补抓一次，
+    # 抓完按真实发布时间重新判超期。
+    catchup = [n for n in notes
+               if not (manifest.get(n["id"], {}).get("folder"))
+               and manifest.get(n["id"], {}).get("内容指纹")]
+    seen_ids = set(n["id"] for n in selected)
+    for n in catchup:
+        if n["id"] not in seen_ids:
+            selected.insert(0, n)      # 优先补抓，别被连续超期 break 截断
+            seen_ids.add(n["id"])
+    if catchup:
+        log("catch-up: %d registered-but-not-exported notes queued" % len(catchup))
     log("tier %d: checking %d / %d notes" % (tier, len(selected), len(notes)))
 
     # ---- 清单里有、这轮列表没返回的笔记 ----
@@ -493,10 +512,20 @@ def run_current():
         dat = (str(ii.get("likedCount") or ""), str(ii.get("collectedCount") or ""),
                str(ii.get("commentCount") or ""))
         rec = manifest.setdefault(n["id"], {})
+        folder_was_empty = not rec.get("folder")
         rec.update({"title": n["title"], "token": n["token"], "pinned": n["pinned"],
                     "publishTime": fmt(note.get("time")) or rec.get("publishTime", ""),
                     "lastChecked": time.time()})
         folder = rec.get("folder") or find_folder(n["id"])
+        # 上次已判过「>10 天不落盘」但当时可能只是元数据没填全（publishTime 缺失导致 age 算错）。
+        # 现在按这次抓到的真实发布时间重算一次，仍超期才真的跳过。
+        if not folder and rec.get("内容指纹") and fp == rec.get("内容指纹"):
+            rec["publishTime"] = fmt(note.get("time")) or rec.get("publishTime", "")
+            if age_days(rec) > 10:
+                # 按真实发布时间确认已超期：不是漏抓，是真的不监控
+                old_skipped += 1
+                log("  skip(>10d) %s" % n["title"][:16])
+                continue
         if folder:
             rec["folder"] = folder
         if not folder and age_days(rec) > 10:
@@ -514,8 +543,14 @@ def run_current():
             continue
         old_streak = 0
         if fp != rec.get("内容指纹") or not folder:
-            changed.append((n, fp, folder))
-            log("  CHANGED %s" % n["title"][:20])
+            # 内容指纹没变但还没目录 = 之前只登记没落盘，这次必须导出；
+            # 但不能走 changed（那会推微信），用 data_only 通道静默导出。
+            if folder_was_empty and fp == rec.get("内容指纹"):
+                data_only.append((n, fp, folder))
+                log("  catch-up %s" % n["title"][:18])
+            else:
+                changed.append((n, fp, folder))
+                log("  CHANGED %s" % n["title"][:20])
         elif folder and dat != tuple(rec.get("数据指纹") or ("", "", "")):
             if age_days(rec) <= 10:
                 data_only.append((n, fp, folder))
@@ -592,11 +627,11 @@ def run_current():
                 "lastUpdateTime": ""}
                for i, (_, nid, rec) in enumerate(rows, 1)]
 
-    json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
+    json.dump({"博主": _blog_name(), "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
                "说明": "内容指纹 = 标题 + 正文 + 图片列表；指纹变化即重新抓取",
                "笔记": manifest},
               open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
+    json.dump({"博主": _blog_name(), "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
                "排序": "最近抓取", "笔记": tracked},
               open(TRACKED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"博主": os.path.basename(BASE), "tier": tier, "checked": len(selected),

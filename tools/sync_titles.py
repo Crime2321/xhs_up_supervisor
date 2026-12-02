@@ -79,7 +79,7 @@ for f in feeds:
         open(tp, "w", encoding="utf-8").write(title)
     updated += 1
 
-json.dump({"博主": "夯夯挖宝", "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
+json.dump({"博主": os.path.basename(BASE), "生成时间": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
            "说明": "以 max(发布时间, 编辑时间) 作为最近更新时间", "笔记": manifest},
           open(manifest_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 

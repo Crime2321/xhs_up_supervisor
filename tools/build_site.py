@@ -230,16 +230,68 @@ for c in commits:
 commits.sort(key=lambda c: c["date"])
 
 
+def _labels_between(a, b):
+    """两个快照之间的语义变更项。页面 badge、字段标记、变更时间都走这一个口径。"""
+    out = []
+    if a.get("title") != b.get("title"):
+        out.append("标题")
+    if a.get("content") != b.get("content"):
+        out.append("正文")
+    if json.dumps(a.get("tags"), ensure_ascii=False) != json.dumps(b.get("tags"), ensure_ascii=False):
+        out.append("标签")
+    if json.dumps(a.get("images"), ensure_ascii=False) != json.dumps(b.get("images"), ensure_ascii=False):
+        out.append("图片")
+    return out
+
+
+def _state_dict(st):
+    """把 _version_state 的元组转成 _labels_between 认识的形状。"""
+    return {"title": st[0], "content": st[1], "tags": st[2], "images": st[3]}
+
+
 def _version_state(commit_hash, prefix):
-    """某一版本里这篇笔记的标题/正文/标签/图片清单。"""
+    """某一版本里这篇笔记的标题/正文/标签/图片清单。
+
+    正文必须和页面渲染用同一个 clean_body 之后再比。否则「正文里只有 #标签[话题]#」
+    这种版本（清完是空串）会被算成有正文，相邻两版之间就凭空多出一次
+    「正文修改」——而用户在页面上看到的正文其实一模一样。
+    """
     def readf(rel):
         blob = git("show", "%s:%s/%s" % (commit_hash, prefix, rel), binary=True)
         return blob.decode("utf-8", "replace") if blob else ""
     tree = git("ls-tree", "-r", commit_hash, prefix + "/图片").strip()
     # 用 blob 哈希而不是文件名：图片换了内容，文件名还是 01.webp
     imgs = tuple(sorted(l.split()[2] for l in tree.splitlines() if l.strip()))
-    return (readf("文字/标题.txt").strip(), readf("文字/正文.txt"),
+    return (readf("文字/标题.txt").strip(), clean_body(readf("文字/正文.txt")),
             readf("文字/标签.txt"), imgs)
+
+
+def _state_dict(st):
+    """把 _version_state 的元组转成 _labels_between 认识的形状。"""
+    return {"title": st[0], "content": st[1], "tags": st[2], "images": st[3]}
+
+
+def _version_state(commit_hash, prefix):
+    """某一版本里这篇笔记的标题/正文/标签/图片清单。
+
+    正文必须和页面渲染用同一个 clean_body 之后再比。否则「正文里只有 #标签[话题]#」
+    这种版本（清完是空串）会被算成有正文，相邻两版之间就凭空多出一次
+    「正文修改」——而用户在页面上看到的正文其实一模一样。
+    """
+    def readf(rel):
+        blob = git("show", "%s:%s/%s" % (commit_hash, prefix, rel), binary=True)
+        return blob.decode("utf-8", "replace") if blob else ""
+    tree = git("ls-tree", "-r", commit_hash, prefix + "/图片").strip()
+    # 用 blob 哈希而不是文件名：图片换了内容，文件名还是 01.webp。
+    # 必须排序后再转元组——ls-tree 是按路径的字节序输出的，中文路径不保证稳定，
+    # 排序前后不一致会让同一组图片被算成"变了"。
+    imgs = tuple(sorted(l.split()[2] for l in tree.splitlines() if l.strip()))
+    # 正文聚合方式必须和 snapshots 里一致（
+ 拼接），否则同一内容单条多行时
+    # 会被拆成多个元素，和单元素的多行字符串比永远不等。
+    desc = _join_lines(readf("文字/正文.txt"))
+    return (readf("文字/标题.txt").strip(), clean_body(desc),
+            _join_lines(readf("文字/标签.txt")), imgs)
 
 
 # 语义变更项：逐版本比较标题/正文/标签/图片，避免把“笔记全文.md 里的点赞数变化”算成文字变化
@@ -254,14 +306,7 @@ for _n in notes:
         _st = _version_state(_c["hash"], _prefix)
         _labels = []
         if _prev is not None:
-            if _st[0] != _prev[0]:
-                _labels.append("标题")
-            if _st[1] != _prev[1]:
-                _labels.append("正文")
-            if _st[2] != _prev[2]:
-                _labels.append("标签")
-            if _st[3] != _prev[3]:
-                _labels.append("图片")
+            _labels = _labels_between(_state_dict(_prev), _state_dict(_st))
             if _labels:
                 _ctime = _c["date"][:19]     # 这一版就是变更发生的时间点
         _change_times[(_c["hash"], _key)] = _ctime
@@ -331,13 +376,7 @@ def substantive(a, b):
     """Only text or images count; counters and comments do not."""
     if not a or not b:
         return True
-    if a.get("title") != b.get("title") or a.get("content") != b.get("content"):
-        return True
-    if json.dumps(a.get("tags"), ensure_ascii=False) != json.dumps(b.get("tags"), ensure_ascii=False):
-        return True
-    if json.dumps(a.get("images"), ensure_ascii=False) != json.dumps(b.get("images"), ensure_ascii=False):
-        return True
-    return False
+    return bool(_labels_between(a, b))
 
 
 visible = {}
