@@ -476,9 +476,12 @@ def run_current():
     # 已登记「超期不落盘」但又出现在列表里的笔记：它一定没被真正抓过正文，
     # 光靠 tier 分片永远轮不到它（tier 判定只看发布天数）。必须无条件补抓一次，
     # 抓完按真实发布时间重新判超期。
+    # 只补「连发布时间都还没有」的条目：这类笔记判断不了属于哪一档，必须抓一次定档。
+    # 已经有发布时间且超期的条目不要再排进来——它们本来就不监控，
+    # 每轮都排队会导致单个博主跑十几分钟，进而把后面的博主挤掉。
     catchup = [n for n in notes
                if not (manifest.get(n["id"], {}).get("folder"))
-               and manifest.get(n["id"], {}).get("内容指纹")]
+               and not (manifest.get(n["id"], {}).get("publishTime"))]
     seen_ids = set(n["id"] for n in selected)
     for n in catchup:
         if n["id"] not in seen_ids:
