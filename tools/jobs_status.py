@@ -114,9 +114,11 @@ def _parse_log():
                 if cur and not cur.get("end"):
                     cur["end"] = m.group(2)
                 cur = {"date": m.group(1), "blogger": m.group(4), "tier": int(m.group(3)),
-                       "trigger": m.group(2), "start": None, "end": None}
+                       "trigger": m.group(2), "start": None, "end": None, "fails": 0}
                 runs.append(cur)
                 continue
+            if cur is not None and "light fail" in line:
+                cur["fails"] = (cur.get("fails") or 0) + 1
             m = pat_start.search(line)
             if m and cur and not cur.get("start"):
                 cur["start"] = m.group(2)
@@ -198,8 +200,12 @@ def build(start=None, end=None):
                 else:
                     age = (now - sched).total_seconds() / 60.0
                     st = "run" if age <= 90 else "done"
+                fails = r.get("fails") or 0
+                if st == "done" and fails > 0:
+                    st = "warn"
                 cells.append({"status": st, "trigger": r.get("trigger"),
-                              "end": r.get("end"), "sched": sched.strftime("%H:%M")})
+                              "end": r.get("end"), "fails": fails,
+                              "sched": sched.strftime("%H:%M")})
             else:
                 if now < sched or (now - sched).total_seconds() / 60.0 <= GRACE_MIN:
                     st = "wait"
