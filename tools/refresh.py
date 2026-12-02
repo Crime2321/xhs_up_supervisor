@@ -226,12 +226,22 @@ def old_snapshot(ndir):
 
 
 def bucket_hours_for(note):
-    """按发布天数决定横轴粒度：≤5 天按小时，5-10 天按 6 小时，>10 天按天。"""
-    try:
-        t = int(note.get("time") or 0) / 1000.0
-        age = max(0.0, (time.time() - t) / 86400.0)
-    except Exception:
-        age = 0.0
+    """按发布天数决定粒度：≤5 天 2 小时，5-10 天 12 小时，>10 天按天。
+
+    time 字段缺失时不能当成 0（会算成 20500 天前 → 判成天级，一整天只写一个点），
+    要回退到发布时间字符串，再不行按最细粒度处理。
+    """
+    age = None
+    t = note.get("time")
+    if t is not None and str(t).strip().isdigit() and int(t) > 0:
+        age = max(0.0, (time.time() - int(t) / 1000.0) / 86400.0)
+    if age is None:
+        try:
+            s = str(note.get("publishTime") or note.get("发布时间") or "")[:19]
+            dt = datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+            age = max(0.0, (datetime.now(TZ) - dt).total_seconds() / 86400.0)
+        except Exception:
+            age = 0.0
     if age <= 5:
         return 2          # 5 天内每 2 小时检查一次
     if age <= 10:
