@@ -856,11 +856,11 @@ function paneHTML(side, hash, n) {
        </div>`
     : '<div class="p-empty" style="color:#888">无图片</div>';
 
-  const t = diffParts(base ? base.title : cur.title, cur.title);
-  const body = diffParts(base ? base.content : cur.content, cur.content);
+  const t = diffParts(base ? base.title : cur.title, cur ? cur.title : base.title);
+  const body = diffParts(base ? base.content : cur.content, cur ? cur.content : base.content);
   const tagsOf = x => new Set(x ? x.tags || [] : []);
-  const tl = tagsOf(base), tr = tagsOf(cur);
-  const tagsHtml = Array.from(new Set([...(base ? base.tags : []), ...cur.tags])).map(t => {
+  const tl = tagsOf(dl), tr = tagsOf(dr);
+  const tagsHtml = Array.from(new Set([...(dl ? dl.tags : []), ...(dr ? dr.tags : [])])).map(t => {
     const inL = tl.has(t), inR = tr.has(t);
     if (side === "right" && inR && !inL) return '<span class="p-tag"><mark class="add">#' + esc(t) + "</mark></span>";
     if (side === "left" && inL && !inR) return '<span class="p-tag"><mark class="del">#' + esc(t) + "</mark></span>";
@@ -869,10 +869,10 @@ function paneHTML(side, hash, n) {
     return '<span class="p-tag">#' + esc(t) + "</span>";
   }).join("");
 
-  const stat = (key, label) => `<div class="p-stat"><b>${numDiff(base ? base[key] : cur[key], cur[key], side)}</b><span>${label}</span></div>`;
+  const stat = (key, label) => `<div class="p-stat"><b>${numDiff(base ? base[key] : null, cur ? cur[key] : null, side)}</b><span>${label}</span></div>`;
 
   const L = base ? base.comments || [] : [];
-  const R = cur.comments || [];
+  const R = cur ? cur.comments || [] : [];
   const mapL = new Map(L.map(c => [c["评论ID"], c]));
   const mapR = new Map(R.map(c => [c["评论ID"], c]));
   let cm;
@@ -896,14 +896,14 @@ function paneHTML(side, hash, n) {
     </div>
     <div class="pinfo">
       <div class="p-author">${(bloggerOf(n).avatar) ? `<img src="${src(bloggerOf(n).avatar)}" alt="">` : ""}
-        <span class="nm">${esc(cur.author || n.author)}</span></div>
+        <span class="nm">${esc((side === "left" ? dl : dr).author || n.author)}</span></div>
       <h2 class="p-title"><a href="${esc(n.url || "#")}" target="_blank" rel="noopener">${renderParts(t[side], side)}</a></h2>
       <div class="p-text">${renderParts(body[side], side)}</div>
       <div class="p-tags">${tagsHtml}</div>
       <div class="p-stats">
         ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}
       </div>
-      <div class="p-meta"><span>发布 ${esc(cur.publishTime || "—")}</span></div>
+      <div class="p-meta"><span>发布 ${esc((side === "left" ? dl : dr).publishTime || "—")}</span></div>
     </div>`;
 }
 
