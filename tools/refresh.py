@@ -446,6 +446,7 @@ def run_current():
     hist_added = 0     # 数据没变但补了历史点
     old_skipped = 0    # 超过 10 天、未落盘的笔记
     old_streak = 0
+    first_sync = not any(v.get("folder") for v in manifest.values())
 
     # ---- 按发布天数分片：≤5 天每 2 小时；5-10 天每 12 小时；>10 天不再监控 ----
     tier = 1
@@ -559,8 +560,9 @@ def run_current():
             old_streak += 1
             log("  skip(>10d) %s" % n["title"][:16])
             time.sleep(0.8)
-            # 列表按时间倒序，连续 3 篇超期说明后面都更旧，直接结束
-            if old_streak >= 3:
+            # 仅在首次同步（无任何历史目录）时启用提前结束：
+            # 稳定运行后不再提前退出，避免置顶/乱序的旧笔记把后面的新笔记挡掉
+            if old_streak >= 3 and first_sync:
                 log("  stop scanning: %d consecutive notes older than 10 days" % old_streak)
                 break
             continue
