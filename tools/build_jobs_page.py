@@ -48,8 +48,7 @@ h1{font-size:18px;margin:0 0 4px}
 .s-done{background:#16a34a}
 .s-run{background:#f59e0b}
 .s-late{background:#dc2626}
-.s-partial{background:repeating-linear-gradient(45deg,#16a34a,#16a34a 5px,#dc2626 5px,#dc2626 9px)}
-.s-failed{background:#7f1d1d}
+.s-failed{background:#dc2626}
 .s-wait{background:#dcdce4}
 .s-wait .blk{color:#8a8a96}
 .nowcol{outline:2px solid #2563eb;outline-offset:-2px}
@@ -81,8 +80,7 @@ h1{font-size:18px;margin:0 0 4px}
     <span><i class="s-done"></i>已完成</span>
     <span><i class="s-run"></i>运行中</span>
     <span><i class="s-late"></i>到点未执行</span>
-    <span><i class="s-partial"></i>部分失败（有笔记没抓到）</span>
-    <span><i class="s-failed"></i>失败（未完成）</span>
+    <span><i class="s-failed"></i>失败（有笔记没抓到）</span>
     <span><i class="s-wait"></i>未到时间</span>
     <span><i style="border:1px dashed #cfcfda;background:transparent"></i>该时段无任务</span>
   </div>
@@ -140,7 +138,12 @@ function render() {
         (c.trigger ? "\\n触发 " + c.trigger : "\\n（未触发）") +
         (c.end ? "\\n完成 " + c.end : "") +
         (c.fails ? "\\n抓取失败 " + c.fails + " 次" : "") + "\\n状态 " + c.status;
-      const label = c.trigger ? c.trigger.slice(0, 5) : (c.sched || "");
+      let label;
+      if (c.status === "done" || c.status === "failed") {
+        label = (c.total ? c.ok + "/" + c.total : (c.trigger ? c.trigger.slice(0, 5) : ""));
+      } else {
+        label = c.trigger ? c.trigger.slice(0, 5) : (c.sched || "");
+      }
       rows.push('<div class="cell slot' + (isNow ? " nowcol" : "") + '" data-tip="' + tip + '">' +
         '<div class="blk s-' + c.status + '">' + label + "</div></div>");
     });

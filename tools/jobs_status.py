@@ -115,11 +115,16 @@ def _parse_log():
                     cur["end"] = m.group(2)
                 cur = {"date": m.group(1), "blogger": m.group(4), "tier": int(m.group(3)),
                        "trigger": m.group(2), "start": None, "end": None, "fails": 0,
-                       "ok": False}
+                       "planned": 0, "failed_notes": 0, "ok": False}
                 runs.append(cur)
                 continue
             if cur is not None and "light fail" in line:
                 cur["fails"] = (cur.get("fails") or 0) + 1
+            if cur is not None and "&nbsp;" not in line and "连续 3 次抓取失败" in line:
+                cur["failed_notes"] = (cur.get("failed_notes") or 0) + 1
+            m_chk = re.search(r"checking (\d+) / (\d+) notes", line)
+            if m_chk and cur is not None:
+                cur["planned"] = int(m_chk.group(1))
             m = pat_start.search(line)
             if m and cur and not cur.get("start"):
                 cur["start"] = m.group(2)
@@ -199,15 +204,20 @@ def build(start=None, end=None):
             if rid is not None:
                 r = runs[rid]
                 fails = r.get("fails") or 0
+                total = r.get("planned") or 0
+                bad = r.get("failed_notes") or 0
                 age = (now - sched).total_seconds() / 60.0
-                if r.get("ok"):
-                    st = "partial" if fails > 0 else "done"
-                elif age <= 120:
+                if age <= 120 and not r.get("ok"):
                     st = "run"
+                elif r.get("ok") and bad == 0 and fails == 0:
+                    st = "done"
                 else:
                     st = "failed"
+                total = r.get("planned") or 0
+                bad = r.get("failed_notes") or 0
                 cells.append({"status": st, "trigger": r.get("trigger"),
                               "end": r.get("end"), "fails": fails,
+                              "ok": max(0, total - bad), "total": total,
                               "sched": sched.strftime("%H:%M")})
             else:
                 if now < sched or (now - sched).total_seconds() / 60.0 <= GRACE_MIN:
