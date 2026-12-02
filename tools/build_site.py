@@ -465,7 +465,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .p-cm-sub{font-size:11px;line-height:1.6;color:#55555f;margin-top:3px;padding-left:8px;border-left:2px solid #f0f0f4}
 .p-cm-sub b{color:#13386c}
 mark.add{background:#dafbe1;color:#116329;border-radius:2px;padding:0 1px}
-mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacity:.75}
+mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-shadow:inset 0 0 0 1px #f6b3ae;text-decoration:line-through;text-decoration-color:rgba(207,34,46,.6);text-decoration-thickness:1px}
 .up{color:#1a7f37;font-weight:700}
 .down{color:#cf222e;font-weight:700}
 .p-empty{padding:30px 10px;text-align:center;color:#b0b0b8;font-size:11.5px;line-height:1.8}
