@@ -114,7 +114,8 @@ def _parse_log():
                 if cur and not cur.get("end"):
                     cur["end"] = m.group(2)
                 cur = {"date": m.group(1), "blogger": m.group(4), "tier": int(m.group(3)),
-                       "trigger": m.group(2), "start": None, "end": None, "fails": 0}
+                       "trigger": m.group(2), "start": None, "end": None, "fails": 0,
+                       "ok": False}
                 runs.append(cur)
                 continue
             if cur is not None and "light fail" in line:
@@ -128,8 +129,10 @@ def _parse_log():
                 cur["end"] = m.group(1)
                 continue
             m = pat_ok.search(line)
-            if m and cur and not cur.get("end"):
-                cur["end"] = m.group(2)
+            if m and cur:
+                cur["ok"] = (m.group(4) == "OK")
+                if not cur.get("end"):
+                    cur["end"] = m.group(2)
     return runs
 
 
@@ -195,14 +198,14 @@ def build(start=None, end=None):
             rid = assigned.get((ji, si))
             if rid is not None:
                 r = runs[rid]
-                if r.get("end"):
-                    st = "done"
-                else:
-                    age = (now - sched).total_seconds() / 60.0
-                    st = "run" if age <= 90 else "done"
                 fails = r.get("fails") or 0
-                if st == "done" and fails > 0:
-                    st = "warn"
+                age = (now - sched).total_seconds() / 60.0
+                if r.get("ok"):
+                    st = "partial" if fails > 0 else "done"
+                elif age <= 120:
+                    st = "run"
+                else:
+                    st = "failed"
                 cells.append({"status": st, "trigger": r.get("trigger"),
                               "end": r.get("end"), "fails": fails,
                               "sched": sched.strftime("%H:%M")})

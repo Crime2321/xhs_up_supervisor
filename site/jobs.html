@@ -41,7 +41,8 @@ h1{font-size:18px;margin:0 0 4px}
 .s-done{background:#16a34a}
 .s-run{background:#f59e0b}
 .s-late{background:#dc2626}
-.s-warn{background:repeating-linear-gradient(45deg,#16a34a,#16a34a 5px,#dc2626 5px,#dc2626 9px)}
+.s-partial{background:repeating-linear-gradient(45deg,#16a34a,#16a34a 5px,#dc2626 5px,#dc2626 9px)}
+.s-failed{background:#7f1d1d}
 .s-wait{background:#dcdce4}
 .s-wait .blk{color:#8a8a96}
 .nowcol{outline:2px solid #2563eb;outline-offset:-2px}
@@ -73,7 +74,8 @@ h1{font-size:18px;margin:0 0 4px}
     <span><i class="s-done"></i>已完成</span>
     <span><i class="s-run"></i>运行中</span>
     <span><i class="s-late"></i>到点未执行</span>
-    <span><i class="s-warn"></i>完成但有抓取失败</span>
+    <span><i class="s-partial"></i>部分失败（有笔记没抓到）</span>
+    <span><i class="s-failed"></i>失败（未完成）</span>
     <span><i class="s-wait"></i>未到时间</span>
     <span><i style="border:1px dashed #cfcfda;background:transparent"></i>该时段无任务</span>
   </div>
