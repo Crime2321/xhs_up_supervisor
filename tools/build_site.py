@@ -835,10 +835,15 @@ function paneHTML(side, hash, n) {
   if (!s) {
     return slot + `<div class="pmedia"></div><div class="pinfo"><div class="p-empty">这个提交里没有这篇笔记</div></div>`;
   }
-  const other = otherS;
-  const base = side === "right" ? otherS : s;
-  const cur = s;
-  const imgs = cur.images || [];
+  // 「基准」栏要显示它相对「对比」栏被删掉/改掉的内容，「对比」栏显示它相对「基准」栏新增的内容。
+  // 所以 diff 的 a 端固定取「基准」快照，b 端固定取「对比」快照，与当前是哪一栏无关。
+  const base = snapOf(state.L, n);
+  const cur = snapOf(state.R, n);
+  // 只选了一侧（另一侧空）时，退化成单侧展示，不做 diff 高亮
+  const soloL = !base ? cur : base;
+  const soloR = !cur ? base : cur;
+  const dl = soloL, dr = soloR;
+  const imgs = (side === "left" ? soloL : soloR).images || [];
   const idx = Math.min(side === "left" ? state.imgL : state.imgR, Math.max(0, imgs.length - 1));
   const imgChanged = base && JSON.stringify(base.images || []) !== JSON.stringify(imgs);
   const nav = imgs.length > 1
