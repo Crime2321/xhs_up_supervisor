@@ -36,6 +36,35 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
+    def do_GET(self):
+        if not self.path.startswith("/jobs.json"):
+            self.send_response(404)
+            self.end_headers()
+            return
+        import time as _t
+        cache = getattr(self.server, "_jobs_cache", None)
+        now = _t.time()
+        if not cache or now - cache[0] > 15:
+            try:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location(
+                    "jobs_status", "/home/ubuntu/xhs_up_supervisor/tools/jobs_status.py")
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                body = json.dumps(mod.build(), ensure_ascii=False).encode("utf-8")
+            except Exception as e:
+                body = json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8")
+            cache = (now, body)
+            self.server._jobs_cache = cache
+        body = cache[1]
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self._cors()
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         if not self.path.startswith("/api/log"):
             self.send_response(404)
