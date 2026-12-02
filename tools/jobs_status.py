@@ -154,9 +154,11 @@ def build(start=None, end=None):
     days = sorted({s["d"] for s in slots})
     all_runs = [r for r in _parse_log() if r["date"] in days]
 
-    def find_run(blogger, tier, sched):
+    def find_run(blogger, tier, sched, used):
         best = None
         for r in all_runs:
+            if id(r) in used:
+                continue
             if not (blogger in r["blogger"] or r["blogger"] in blogger) or r["tier"] != tier:
                 continue
             rt = _dt(r["date"], r["trigger"])
@@ -169,6 +171,7 @@ def build(start=None, end=None):
     jobs_out = []
     for j in list_jobs():
         cells = []
+        used = set()
         tier_no = 1 if j["tier"] == "近期" else 2
         for s in slots:
             slot_dt = datetime.strptime("%s %02d:00:00" % (s["d"], s["h"]),
@@ -177,7 +180,9 @@ def build(start=None, end=None):
                 cells.append({"status": "none"})
                 continue
             sched = slot_dt.replace(minute=j["minute"])
-            r = find_run(j["blogger"], tier_no, sched)
+            r = find_run(j["blogger"], tier_no, sched, used)
+            if r:
+                used.add(id(r))
             if r:
                 if r.get("end"):
                     st = "done"
