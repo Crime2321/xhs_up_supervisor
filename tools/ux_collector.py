@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         import time as _t
-        cache = getattr(self.server, "_jobs_cache", None)
+        cache = (getattr(self.server, "_jobs_cache", None) or {}).get(self.path)
         now = _t.time()
         if not cache or now - cache[0] > 15:
             try:
@@ -51,11 +51,24 @@ class Handler(BaseHTTPRequestHandler):
                     "jobs_status", "/home/ubuntu/xhs_up_supervisor/tools/jobs_status.py")
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
-                body = json.dumps(mod.build(), ensure_ascii=False).encode("utf-8")
+                from urllib.parse import urlparse, parse_qs
+                q = parse_qs(urlparse(self.path).query)
+                from datetime import datetime, timezone, timedelta
+                tz = timezone(timedelta(hours=8))
+                st = en = None
+                if q.get("from"):
+                    st = datetime.strptime(q["from"][0], "%Y-%m-%dT%H")
+                    st = st.replace(tzinfo=tz)
+                if q.get("to"):
+                    en = datetime.strptime(q["to"][0], "%Y-%m-%dT%H")
+                    en = en.replace(tzinfo=tz)
+                body = json.dumps(mod.build(st, en), ensure_ascii=False).encode("utf-8")
             except Exception as e:
                 body = json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8")
             cache = (now, body)
-            self.server._jobs_cache = cache
+            store = getattr(self.server, "_jobs_cache", None) or {}
+            store[self.path] = cache
+            self.server._jobs_cache = store
         body = cache[1]
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")

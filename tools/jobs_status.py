@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """定时任务运行看板的数据层。
 
-解析 Hermes 任务表 + logs/refresh.log，算出每个时间槽的状态：
-  done  已完成（绿）
-  run   运行中（黄）
-  late  到点未执行（红）
-  wait  未到时间（灰）
-输出 JSON：{"generated": "...", "now": ..., "hours": [...], "jobs": [...]}
+按「时间范围」（小时粒度）输出每个任务在每个小时的运行状态：
+  done 已完成 / run 运行中 / late 到点未执行 / wait 未到时间 / none 该时段没有这个任务
 """
 import json
 import os
@@ -18,12 +14,11 @@ REPO = "/home/ubuntu/xhs_up_supervisor"
 LOG = os.path.join(REPO, "logs", "refresh.log")
 HERMES = "/home/ubuntu/.hermes/hermes-agent/venv/bin/python"
 TZ = timezone(timedelta(hours=8))
-GRACE_MIN = 10          # 到点后宽限，超过才算「到点未执行」
-LATE_GIVE_UP = 180      # 超过这么久还没跑，视为漏跑（仍标红）
+GRACE_MIN = 10
+MAX_SLOTS = 96
 
 
 def _cron_hours(expr):
-    """从 cron 表达式取所有触发小时。"""
     parts = expr.split()
     if len(parts) < 5:
         return []
@@ -36,16 +31,15 @@ def _cron_hours(expr):
         if "/" in chunk:
             base, step = chunk.split("/", 1)
             step = int(step)
+            start = 0
             if "-" in base:
                 a, b = base.split("-", 1)
-                rng = range(int(a), int(b) + 1)
+                start, end = int(a), int(b)
             elif base == "*":
-                rng = range(0, 24)
+                start, end = 0, 23
             else:
-                rng = range(int(base), 24)
-            for h in rng:
-                if (h - (int(base.split("-")[0]) if "-" in base else 0)) % step == 0:
-                    out.add(h)
+                start, end = int(base), 23
+            out.update(range(start, end + 1, step))
         elif "-" in chunk:
             a, b = chunk.split("-", 1)
             out.update(range(int(a), int(b) + 1))
@@ -60,15 +54,13 @@ def _cron_minute(expr):
     parts = expr.split()
     if len(parts) < 5:
         return 0
-    m = parts[0]
     try:
-        return int(m.split(",")[0])
+        return int(parts[0].split(",")[0])
     except Exception:
         return 0
 
 
 def list_jobs():
-    """Hermes 任务表 → [{name, blogger, tier, schedule, minute, hours}]"""
     out = subprocess.run([HERMES, "-m", "hermes_cli.main", "cron", "list", "--all"],
                          capture_output=True, text=True).stdout
     jobs, cur = [], {}
@@ -85,7 +77,6 @@ def list_jobs():
         m = re.search(r"Schedule:\s+(.+?)\s*$", line)
         if m:
             cur["schedule"] = m.group(1).strip()
-
     if cur.get("name"):
         jobs.append(cur)
 
@@ -106,8 +97,8 @@ def list_jobs():
     return out2
 
 
-def parse_runs(day):
-    """当天日志 → [{blogger, tier, trigger, start, end}]"""
+def _parse_log():
+    """整份日志 → 每次运行的 {date, blogger, tier, trigger, start, end}"""
     runs = []
     cur = None
     pat_trig = re.compile(r"\[(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)\] tier (\d) · (\S+) jitter")
@@ -118,82 +109,112 @@ def parse_runs(day):
     if not os.path.isfile(LOG):
         return runs
 
-    for line in open(LOG, encoding="utf-8", errors="replace"):
-        m = pat_trig.search(line)
-        if m:
-            if cur and not cur.get("end"):
+    with open(LOG, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            m = pat_trig.search(line)
+            if m:
+                if cur and not cur.get("end"):
+                    cur["end"] = m.group(2)
+                cur = {"date": m.group(1), "blogger": m.group(4), "tier": int(m.group(3)),
+                       "trigger": m.group(2), "start": None, "end": None}
+                runs.append(cur)
+                continue
+            m = pat_start.search(line)
+            if m and cur and not cur.get("start"):
+                cur["start"] = m.group(2)
+                continue
+            m = pat_done.match(line)
+            if m and cur and not cur.get("end"):
+                cur["end"] = m.group(1)
+                continue
+            m = pat_ok.search(line)
+            if m and cur and not cur.get("end"):
                 cur["end"] = m.group(2)
-            cur = {"date": m.group(1), "blogger": m.group(4), "tier": int(m.group(3)),
-                   "trigger": m.group(2), "start": None, "end": None}
-            runs.append(cur)
-            continue
-        m = pat_start.search(line)
-        if m and cur and not cur.get("start"):
-            cur["start"] = m.group(2)
-            continue
-        m = pat_done.match(line)
-        if m and cur and not cur.get("end"):
-            cur["end"] = m.group(1)
-            continue
-        m = pat_ok.search(line)
-        if m and cur and not cur.get("end"):
-            cur["end"] = m.group(2)
-
-    return [r for r in runs if r["date"] == day]
+    return runs
 
 
-def build(day=None):
+def _dt(day, hms):
+    return datetime.strptime("%s %s" % (day, hms), "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+
+
+def build(start=None, end=None):
     now = datetime.now(TZ)
-    day = day or now.strftime("%Y-%m-%d")
-    jobs = list_jobs()
-    runs = parse_runs(day)
+    if not start:
+        start = (now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=23))
+    if not end:
+        end = now.replace(minute=0, second=0, microsecond=0)
 
-    # 运行中的判定：有触发但无结束，且最近 40 分钟内
-    def find_run(blogger, tier, sched_dt):
+    slots = []
+    t = start
+    while t <= end and len(slots) < MAX_SLOTS:
+        slots.append({"d": t.strftime("%Y-%m-%d"), "h": t.hour,
+                      "label": t.strftime("%m-%d %H:00"), "ts": t.isoformat()})
+        t += timedelta(hours=1)
+
+    days = sorted({s["d"] for s in slots})
+    all_runs = [r for r in _parse_log() if r["date"] in days]
+
+    def find_run(blogger, tier, sched):
         best = None
-        for r in runs:
-            # 任务名用的是简称（夯夯 / 高地蛋），日志里是全名（夯夯挖宝 / 男高地蛋）
+        for r in all_runs:
             if not (blogger in r["blogger"] or r["blogger"] in blogger) or r["tier"] != tier:
                 continue
-            t = datetime.strptime("%s %s" % (r["date"], r["trigger"]), "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
-            delta = (t - sched_dt).total_seconds() / 60.0
+            rt = _dt(r["date"], r["trigger"])
+            delta = (rt - sched).total_seconds() / 60.0
             if -15 <= delta <= 180:
                 if best is None or abs(delta) < abs(best[0]):
                     best = (delta, r)
         return best[1] if best else None
 
-    result = []
-    for j in jobs:
+    jobs_out = []
+    for j in list_jobs():
         cells = []
-        for h in j["hours"]:
-            sched = datetime.strptime("%s %02d:%02d:00" % (day, h, j["minute"]),
-                                      "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
-            r = find_run(j["blogger"], 1 if j["tier"] == "近期" else 2, sched)
+        tier_no = 1 if j["tier"] == "近期" else 2
+        for s in slots:
+            slot_dt = datetime.strptime("%s %02d:00:00" % (s["d"], s["h"]),
+                                        "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+            if s["h"] not in j["hours"]:
+                cells.append({"status": "none"})
+                continue
+            sched = slot_dt.replace(minute=j["minute"])
+            r = find_run(j["blogger"], tier_no, sched)
             if r:
-                st = "done" if r.get("end") else "run"
-                if not r.get("end"):
+                if r.get("end"):
+                    st = "done"
+                else:
                     age = (now - sched).total_seconds() / 60.0
-                    st = "run" if age <= 60 else "done"
-                cells.append({"h": h, "status": st, "trigger": r.get("trigger"),
-                              "start": r.get("start"), "end": r.get("end")})
+                    st = "run" if age <= 90 else "done"
+                cells.append({"status": st, "trigger": r.get("trigger"),
+                              "end": r.get("end"), "sched": sched.strftime("%H:%M")})
             else:
-                if now < sched:
-                    st = "wait"
-                elif (now - sched).total_seconds() / 60.0 <= GRACE_MIN:
+                if now < sched or (now - sched).total_seconds() / 60.0 <= GRACE_MIN:
                     st = "wait"
                 else:
                     st = "late"
-                cells.append({"h": h, "status": st})
-        result.append({k: j[k] for k in ("name", "blogger", "tier", "schedule", "paused")} | {"cells": cells})
+                cells.append({"status": st, "sched": sched.strftime("%H:%M")})
+        jobs_out.append({
+            "name": j["name"], "blogger": j["blogger"], "tier": j["tier"],
+            "schedule": j["schedule"], "minute": j["minute"], "cells": cells,
+        })
 
     return {
         "generated": now.strftime("%Y-%m-%d %H:%M:%S"),
-        "day": day,
-        "hours": list(range(24)),
-        "jobs": result,
-        "running": [r["blogger"] for r in runs if not r.get("end")],
+        "from": start.strftime("%Y-%m-%d %H:00"),
+        "to": end.strftime("%Y-%m-%d %H:00"),
+        "slots": slots,
+        "jobs": jobs_out,
+        "running": [r["blogger"] for r in all_runs if not r.get("end")],
     }
 
 
 if __name__ == "__main__":
-    print(json.dumps(build(), ensure_ascii=False))
+    import sys
+    a = sys.argv[1] if len(sys.argv) > 1 else None
+    b = sys.argv[2] if len(sys.argv) > 2 else None
+    s = datetime.strptime(a, "%Y-%m-%d %H") if a else None
+    e = datetime.strptime(b, "%Y-%m-%d %H") if b else None
+    if s:
+        s = s.replace(tzinfo=TZ)
+    if e:
+        e = e.replace(tzinfo=TZ)
+    print(json.dumps(build(s, e), ensure_ascii=False))
