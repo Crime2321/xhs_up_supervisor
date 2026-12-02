@@ -465,7 +465,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .p-cm-sub{font-size:11px;line-height:1.6;color:#55555f;margin-top:3px;padding-left:8px;border-left:2px solid #f0f0f4}
 .p-cm-sub b{color:#13386c}
 mark.add{background:#dafbe1;color:#116329;border-radius:2px;padding:0 1px}
-mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-shadow:inset 0 0 0 1px #f6b3ae;text-decoration:line-through;text-decoration-color:rgba(207,34,46,.6);text-decoration-thickness:1px}
+mark.del{background:#ffebe9;color:#82071e;border-radius:2px;padding:0 1px;opacity:.75}
 .up{color:#1a7f37;font-weight:700}
 .down{color:#cf222e;font-weight:700}
 .p-empty{padding:30px 10px;text-align:center;color:#b0b0b8;font-size:11.5px;line-height:1.8}
@@ -743,6 +743,24 @@ function renderBloggerSelect() {
   sel.value = state.blogger;
   sel.onchange = () => pickBlogger(sel.value);
 }
+const POS_KEY = "xhs_pos_v1";
+function savePos() {
+  try {
+    const n = currentNote() || {};
+    localStorage.setItem(POS_KEY, JSON.stringify({ blogger: state.blogger, noteId: n.noteId || "" }));
+  } catch (e) {}
+}
+function restorePos() {
+  try {
+    const v = JSON.parse(localStorage.getItem(POS_KEY) || "{}");
+    if (v.blogger && D.bloggers.some(b => b.name === v.blogger)) state.blogger = v.blogger;
+    if (v.noteId) {
+      const list = visibleNotes();
+      const i = list.findIndex(n => (n.noteId || "") === v.noteId);
+      if (i >= 0) state.noteIdx = i;
+    }
+  } catch (e) {}
+}
 function pickBlogger(name) {
   if (!D.bloggers.some(b => b.name === name)) return;
   state.blogger = name;
@@ -751,6 +769,7 @@ function pickBlogger(name) {
   state.noteIdx = 0;
   resetCommits(currentNote());
   renderAll();
+  savePos();
 }
 function renderBCard() {
   const n = currentNote();
@@ -804,6 +823,7 @@ function renderList() {
     resetCommits(currentNote());
     if (isMobile()) closeDrawers();
     renderList(); renderCompare(); renderTimeline();
+    savePos();
   });
   document.querySelectorAll(".sortbar button").forEach(b => b.classList.toggle("on", b.dataset.s === state.sort));
   renderBCard();
@@ -835,15 +855,10 @@ function paneHTML(side, hash, n) {
   if (!s) {
     return slot + `<div class="pmedia"></div><div class="pinfo"><div class="p-empty">这个提交里没有这篇笔记</div></div>`;
   }
-  // 「基准」栏要显示它相对「对比」栏被删掉/改掉的内容，「对比」栏显示它相对「基准」栏新增的内容。
-  // 所以 diff 的 a 端固定取「基准」快照，b 端固定取「对比」快照，与当前是哪一栏无关。
-  const base = snapOf(state.L, n);
-  const cur = snapOf(state.R, n);
-  // 只选了一侧（另一侧空）时，退化成单侧展示，不做 diff 高亮
-  const soloL = !base ? cur : base;
-  const soloR = !cur ? base : cur;
-  const dl = soloL, dr = soloR;
-  const imgs = (side === "left" ? soloL : soloR).images || [];
+  const other = otherS;
+  const base = side === "right" ? otherS : s;
+  const cur = s;
+  const imgs = cur.images || [];
   const idx = Math.min(side === "left" ? state.imgL : state.imgR, Math.max(0, imgs.length - 1));
   const imgChanged = base && JSON.stringify(base.images || []) !== JSON.stringify(imgs);
   const nav = imgs.length > 1
@@ -856,11 +871,11 @@ function paneHTML(side, hash, n) {
        </div>`
     : '<div class="p-empty" style="color:#888">无图片</div>';
 
-  const t = diffParts(base ? base.title : cur.title, cur ? cur.title : base.title);
-  const body = diffParts(base ? base.content : cur.content, cur ? cur.content : base.content);
+  const t = diffParts(base ? base.title : cur.title, cur.title);
+  const body = diffParts(base ? base.content : cur.content, cur.content);
   const tagsOf = x => new Set(x ? x.tags || [] : []);
-  const tl = tagsOf(dl), tr = tagsOf(dr);
-  const tagsHtml = Array.from(new Set([...(dl ? dl.tags : []), ...(dr ? dr.tags : [])])).map(t => {
+  const tl = tagsOf(base), tr = tagsOf(cur);
+  const tagsHtml = Array.from(new Set([...(base ? base.tags : []), ...cur.tags])).map(t => {
     const inL = tl.has(t), inR = tr.has(t);
     if (side === "right" && inR && !inL) return '<span class="p-tag"><mark class="add">#' + esc(t) + "</mark></span>";
     if (side === "left" && inL && !inR) return '<span class="p-tag"><mark class="del">#' + esc(t) + "</mark></span>";
@@ -869,10 +884,10 @@ function paneHTML(side, hash, n) {
     return '<span class="p-tag">#' + esc(t) + "</span>";
   }).join("");
 
-  const stat = (key, label) => `<div class="p-stat"><b>${numDiff(base ? base[key] : null, cur ? cur[key] : null, side)}</b><span>${label}</span></div>`;
+  const stat = (key, label) => `<div class="p-stat"><b>${numDiff(base ? base[key] : cur[key], cur[key], side)}</b><span>${label}</span></div>`;
 
   const L = base ? base.comments || [] : [];
-  const R = cur ? cur.comments || [] : [];
+  const R = cur.comments || [];
   const mapL = new Map(L.map(c => [c["评论ID"], c]));
   const mapR = new Map(R.map(c => [c["评论ID"], c]));
   let cm;
@@ -896,14 +911,14 @@ function paneHTML(side, hash, n) {
     </div>
     <div class="pinfo">
       <div class="p-author">${(bloggerOf(n).avatar) ? `<img src="${src(bloggerOf(n).avatar)}" alt="">` : ""}
-        <span class="nm">${esc((side === "left" ? dl : dr).author || n.author)}</span></div>
+        <span class="nm">${esc(cur.author || n.author)}</span></div>
       <h2 class="p-title"><a href="${esc(n.url || "#")}" target="_blank" rel="noopener">${renderParts(t[side], side)}</a></h2>
       <div class="p-text">${renderParts(body[side], side)}</div>
       <div class="p-tags">${tagsHtml}</div>
       <div class="p-stats">
         ${stat("likes", "点赞")}${stat("collects", "收藏")}${stat("commentCount", "评论")}
       </div>
-      <div class="p-meta"><span>发布 ${esc((side === "left" ? dl : dr).publishTime || "—")}</span></div>
+      <div class="p-meta"><span>发布 ${esc(cur.publishTime || "—")}</span></div>
     </div>`;
 }
 
@@ -1796,7 +1811,8 @@ document.querySelectorAll("#sideswitch button").forEach(b => {
   b.onclick = () => setSide(b.dataset.s);
 });
 
-state.blogger = state.blogger || (D.bloggers[0] || {}).name || "";
+state.blogger = (D.bloggers[0] || {}).name || "";
+restorePos();                 // 恢复上次浏览的博主与笔记
 renderBloggerSelect();
 resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
