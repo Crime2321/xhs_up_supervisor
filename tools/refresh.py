@@ -272,14 +272,27 @@ def append_history(ndir, note, bucket_hours=1):
         stamp = now.replace(minute=0, second=0, microsecond=0)
     key = stamp.strftime("%Y-%m-%d %H:%M:%S")
 
-    if hist and str(hist[-1].get("t", "")) >= key:
-        return False      # 这一格已经记过
-
     ii = note.get("interactInfo", {})
-    hist.append({"t": key,
-                 "赞": num(ii.get("likedCount")),
-                 "藏": num(ii.get("collectedCount")),
-                 "评": num(ii.get("commentCount"))})
+    obs = {"t": key,
+           "赞": num(ii.get("likedCount")),
+           "藏": num(ii.get("collectedCount")),
+           "评": num(ii.get("commentCount"))}
+
+    if hist:
+        last = hist[-1]
+        last_t = str(last.get("t", ""))
+        if last_t == key:
+            if last.get("补"):
+                # 这一格之前只是插值占位，现在拿到真实观测 → 覆盖占位
+                hist[-1] = obs
+            else:
+                return False          # 已经有真实观测，不重复写
+        elif last_t > key:
+            return False              # 时间倒退，忽略
+        else:
+            hist.append(obs)
+    else:
+        hist.append(obs)
     # 补全之前的断档：中间格做线性插值，尾部断档等处用最后一个真实值先占位
     try:
         hist, _add, _itp = fill_history(hist, max(1, bucket_hours), now=now, tz=TZ)
