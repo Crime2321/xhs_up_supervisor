@@ -135,8 +135,7 @@ function render() {
       }
       const isNow = s.d === data.generated.slice(0, 10) && Number(nowKey) === s.h;
       const tip = (c.id ? "运行 " + c.id + "\\n" : "") +
-        j.blogger + " · " + j.tier + "\\n计划 " + s.d + " " + c.sched +
-        (c.trigger ? "\\n触发 " + c.trigger : "\\n（未触发）") +
+        (c.trigger ? "触发 " + c.trigger : "（未触发）") +
         (c.attempts > 1 ? "\\n尝试 " + c.attempts + " 轮" : "") +
         (c.total ? "\\n应读 " + c.total + " 篇 · 成功 " + c.ok + " 篇" : "") +
         (c.end ? "\\n完成 " + c.end : "") +
@@ -144,7 +143,7 @@ function render() {
         (c.failedTitles && c.failedTitles.length
           ? "\\n未抓到 " + c.failedTitles.length + " 篇：" + c.failedTitles.slice(0, 5).join("、") +
             (c.failedTitles.length > 5 ? " 等" : "")
-          : "") + "\\n状态 " + c.status;
+          : "");
       const label = c.trigger ? c.trigger.slice(0, 5) : (c.sched || "");
       rows.push('<div class="cell slot' + (isNow ? " nowcol" : "") + '" data-tip="' + tip + '">' +
         '<div class="blk s-' + c.status + '">' + label + "</div></div>");
