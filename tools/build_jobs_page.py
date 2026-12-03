@@ -52,10 +52,8 @@ h1{font-size:18px;margin:0 0 4px}
 .s-wait{background:#dcdce4}
 .s-wait .blk{color:#8a8a96}
 .nowcol{outline:2px solid #2563eb;outline-offset:-2px}
-.tip{position:fixed;pointer-events:auto;background:#26262e;color:#fff;font-size:11.5px;
- padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre;
- cursor:pointer;user-select:text}
-.tip:hover{opacity:1 !important}
+.tip{position:fixed;pointer-events:none;background:#26262e;color:#fff;font-size:11.5px;
+ padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre}
 .foot{margin-top:12px;font-size:11.5px;color:#9a9aa6}
 .err{color:#dc2626}
 </style>
@@ -81,8 +79,7 @@ h1{font-size:18px;margin:0 0 4px}
   <div class="legend">
     <span><i class="s-done"></i>已完成</span>
     <span><i class="s-run"></i>运行中</span>
-    <span><i class="s-late"></i>到点未执行</span>
-    <span><i class="s-failed"></i>失败（有笔记没抓到）</span>
+    <span><i class="s-late"></i>失败</span>
     <span><i class="s-wait"></i>未到时间</span>
     <span><i style="border:1px dashed #cfcfda;background:transparent"></i>该时段无任务</span>
   </div>
@@ -136,7 +133,7 @@ function render() {
         return;
       }
       const isNow = s.d === data.generated.slice(0, 10) && Number(nowKey) === s.h;
-      const tip = (c.id ? "运行 " + c.id + "\\n" : "") +
+      const tip = (c.id ? c.id + "\\n" : "") +
         (c.trigger ? "触发 " + c.trigger : "（未触发）") +
         (c.attempts > 1 ? "\\n尝试 " + c.attempts + " 轮" : "") +
         (c.total ? "\\n应读 " + c.total + " 篇 · 成功 " + c.ok + " 篇" : "") +
@@ -197,9 +194,13 @@ document.addEventListener("mouseover", (e) => {
   TIP.style.left = Math.min(r.left, innerWidth - 240) + "px";
   TIP.style.top = Math.max(4, r.top - 70) + "px";
 });
-/* 悬停框不随鼠标移开消失；点击格子上的悬停框或点击别处才关闭 */
-document.addEventListener("click", (e) => {
-  if (!e.target.closest("#tip")) TIP.style.opacity = 0;
+/* 鼠标移出格子即隐藏 */
+document.addEventListener("mouseout", (e) => {
+  const el = e.target.closest("[data-tip]");
+  if (!el) return;
+  const to = e.relatedTarget;
+  if (to && el.contains(to)) return;
+  TIP.style.opacity = 0;
 });
 
 const today = new Date();
