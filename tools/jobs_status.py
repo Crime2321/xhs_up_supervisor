@@ -149,6 +149,7 @@ def _parse_log():
                 cur = {"date": m.group(1), "blogger": m.group(4), "tier": int(m.group(3)),
                        "trigger": m.group(2), "start": None, "end": None, "fails": 0,
                        "planned": 0, "failed_notes": 0, "ok": False,
+                       "finished": False,
                        "id": _run_id(m.group(1), m.group(2), m.group(4), int(m.group(3))),
                        "attempts": 0, "failed_titles": []}
                 runs.append(cur)
@@ -184,6 +185,7 @@ def _parse_log():
             m = pat_ok.search(line)
             if m and cur:
                 cur["ok"] = (m.group(4) == "OK")
+                cur["finished"] = True
                 if not cur.get("end"):
                     cur["end"] = m.group(2)
     return runs
@@ -255,9 +257,14 @@ def build(start=None, end=None):
                 total = r.get("planned") or 0
                 bad = r.get("failed_notes") or 0
                 age = (now - sched).total_seconds() / 60.0
-                if age <= 120 and not r.get("ok"):
+                # 判定顺序很重要：
+                # 1) 没跑完（没有 OK/FAIL 收尾）且还在 2 小时内 → 运行中
+                # 2) 流水线整体 OK（重试后成功也算）→ done。抓取中间失败过多少
+                #    次、重试了几轮，都只作为附带信息展示，不影响结论。
+                # 3) 其余（FAIL 收尾 / 超时未收尾）→ failed
+                if age <= 120 and not r.get("finished"):
                     st = "run"
-                elif r.get("ok") and bad == 0 and fails == 0:
+                elif r.get("ok"):
                     st = "done"
                 else:
                     st = "failed"
