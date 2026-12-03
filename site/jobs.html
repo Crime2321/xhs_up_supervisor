@@ -45,8 +45,10 @@ h1{font-size:18px;margin:0 0 4px}
 .s-wait{background:#dcdce4}
 .s-wait .blk{color:#8a8a96}
 .nowcol{outline:2px solid #2563eb;outline-offset:-2px}
-.tip{position:fixed;pointer-events:none;background:#26262e;color:#fff;font-size:11.5px;
- padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre}
+.tip{position:fixed;pointer-events:auto;background:#26262e;color:#fff;font-size:11.5px;
+ padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre;
+ cursor:pointer;user-select:text}
+.tip:hover{opacity:1 !important}
 .foot{margin-top:12px;font-size:11.5px;color:#9a9aa6}
 .err{color:#dc2626}
 </style>
@@ -188,8 +190,9 @@ document.addEventListener("mouseover", (e) => {
   TIP.style.left = Math.min(r.left, innerWidth - 240) + "px";
   TIP.style.top = Math.max(4, r.top - 70) + "px";
 });
-document.addEventListener("mouseout", (e) => {
-  if (e.target.closest("[data-tip]")) TIP.style.opacity = 0;
+/* 悬停框不随鼠标移开消失；点击格子上的悬停框或点击别处才关闭 */
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#tip")) TIP.style.opacity = 0;
 });
 
 const today = new Date();
