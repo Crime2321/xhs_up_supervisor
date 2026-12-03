@@ -861,9 +861,11 @@ function paneHTML(side, hash, n) {
   const snapL = snapOf(state.L, n), snapR = snapOf(state.R, n);
   const base = snapL || s;
   const cur = snapR || s;
-  const imgs = cur.images || [];
+  // 基准栏渲染自己的图片、对比栏渲染对比快照的图片；
+  // 此前写死 cur.images，导致左栏显示的是右栏的图，看起来「基准图和对比图一样」。
+  const imgs = side === "left" ? (base.images || []) : (cur.images || []);
   const idx = Math.min(side === "left" ? state.imgL : state.imgR, Math.max(0, imgs.length - 1));
-  const imgChanged = base && JSON.stringify(base.images || []) !== JSON.stringify(imgs);
+  const imgChanged = base && cur && JSON.stringify(base.images || []) !== JSON.stringify(cur.images || []);
   const nav = imgs.length > 1
     ? `<button class="nav prev" data-side="${side}" data-d="-1">‹</button>
        <button class="nav next" data-side="${side}" data-d="1">›</button>
