@@ -259,20 +259,24 @@ def build(start=None, end=None):
                 age = (now - sched).total_seconds() / 60.0
                 # 判定顺序很重要：
                 # 1) 没跑完（没有 OK/FAIL 收尾）且还在 2 小时内 → 运行中
-                # 2) 流水线整体 OK（重试后成功也算）→ done。抓取中间失败过多少
-                #    次、重试了几轮，都只作为附带信息展示，不影响结论。
-                # 3) 其余（FAIL 收尾 / 超时未收尾）→ failed
+                # 2) 流水线 OK 且没有「该抓却一篇没抓到」→ done
+                #    重试过、中间失败过都能算成功；但一篇都没抓到且确实有抓取失败，
+                #    说明这次运行实际是失败的（脚本正常退出不代表抓取成功）
+                # 3) 其余（FAIL 收尾 / 超时未收尾 / 该抓的全没抓到）→ failed
+                total = r.get("planned") or 0
+                bad = r.get("failed_notes") or 0
+                got = max(0, total - bad)
+                # 真的一篇没抓到：有待抓笔记却全部失败，或压根没有待抓笔记但抓取报错
+                nothing = (got == 0) and (bad > 0 or fails > 0 or total > 0)
                 if age <= 120 and not r.get("finished"):
                     st = "run"
-                elif r.get("ok"):
+                elif r.get("ok") and not nothing:
                     st = "done"
                 else:
                     st = "failed"
-                total = r.get("planned") or 0
-                bad = r.get("failed_notes") or 0
                 cells.append({"status": st, "trigger": r.get("trigger"),
                               "end": r.get("end"), "fails": fails,
-                              "ok": max(0, total - bad), "total": total,
+                              "ok": got, "total": total,
                               "sched": sched.strftime("%H:%M"),
                               "id": r.get("id"), "attempts": r.get("attempts") or 0,
                               "failedTitles": r.get("failed_titles") or []})
