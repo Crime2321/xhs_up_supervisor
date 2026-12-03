@@ -128,7 +128,7 @@ function render() {
       }
       const isNow = s.d === data.generated.slice(0, 10) && Number(nowKey) === s.h;
       const tip = (c.id ? c.id + "\n" : "") +
-        (c.sched ? "计划 " + c.sched : "未触发") +
+        (c.untriggered ? "未触发" : (c.sched ? "计划 " + c.sched : "")) +
         (c.attempts > 1 ? "\n尝试 " + c.attempts + " 轮" : "") +
         (c.total ? "\n应读 " + c.total + " 篇 · 成功 " + c.ok + " 篇" : "") +
         (c.end ? "\n完成 " + c.end : "") +

@@ -281,8 +281,10 @@ def build(start=None, end=None):
                     st = "wait"
                 else:
                     st = "late"
-                # 未触发：cells 里不带 sched，避免悬停框把计划时间当成已执行信息
-                cells.append({"status": st})
+                # 未触发：sched 保留（格子显示格内时间），另加 untriggered 标记，
+                # 让悬停框不把计划时间当成已执行信息
+                cells.append({"status": st, "sched": sched.strftime("%H:%M"),
+                              "untriggered": True})
         jobs_out.append({
             "name": j["name"], "blogger": j["blogger"], "tier": j["tier"],
             "schedule": j["schedule"], "minute": j["minute"], "cells": cells,
