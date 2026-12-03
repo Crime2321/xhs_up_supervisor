@@ -45,8 +45,11 @@ h1{font-size:18px;margin:0 0 4px}
 .s-wait{background:#dcdce4}
 .s-wait .blk{color:#8a8a96}
 .nowcol{outline:2px solid #2563eb;outline-offset:-2px}
-.tip{position:fixed;pointer-events:none;background:#26262e;color:#fff;font-size:11.5px;
- padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre}
+.tip{position:fixed;pointer-events:auto;background:#26262e;color:#fff;font-size:11.5px;
+ padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre;
+ user-select:text;cursor:text}
+/* 消失的框必须同时不接收鼠标，否则会继续遮挡它盖住的格子 */
+.tip.off{pointer-events:none}
 .foot{margin-top:12px;font-size:11.5px;color:#9a9aa6}
 .err{color:#dc2626}
 </style>
@@ -183,6 +186,7 @@ document.addEventListener("mouseover", (e) => {
   const el = e.target.closest("[data-tip]");
   if (!el) return;
   TIP.textContent = el.dataset.tip;
+  TIP.classList.remove("off");
   TIP.style.opacity = 1;
   const r = el.getBoundingClientRect();
   // 框放在鼠标所指格子的正上方，留 8px 间隙；按框实际高度定位，避免矮框被推太远
@@ -192,14 +196,29 @@ document.addEventListener("mouseover", (e) => {
   const top = r.top - th - 8;
   TIP.style.top = (top < 4 ? r.bottom + 8 : top) + "px";
 });
-/* 鼠标在格子之间移动：立即隐藏旧框，新格子的 mouseover 会重新显示 */
+/* 隐藏悬停框：同时置为非交互，避免继续遮挡下层格子 */
+function hideTip() {
+  TIP.style.opacity = 0;
+  TIP.classList.add("off");
+}
+/* 离开格子：如果进入的是悬停框则保持显示（可选中复制），否则立即隐藏 */
 document.addEventListener("mouseout", (e) => {
+  if (e.target.closest("#tip")) return;
   const el = e.target.closest("[data-tip]");
   if (!el) return;
   const to = e.relatedTarget;
-  // 只处理「真的离开了格子」：移到同一格子内部的子元素不算离开
-  if (to && el.contains(to)) return;
-  TIP.style.opacity = 0;
+  if (to && el.contains(to)) return;                    // 格子内部移动
+  if (to && to.closest && to.closest("#tip")) return;   // 进了悬停框，保持
+  hideTip();
+});
+/* 离开悬停框：立即隐藏且不再遮挡 */
+document.addEventListener("mouseout", (e) => {
+  const t = e.target.closest("#tip");
+  if (!t) return;
+  const to = e.relatedTarget;
+  if (to && t.contains(to)) return;                     // 框内部移动
+  if (to && to.closest && to.closest("[data-tip]")) return; // 回到格子，交给格子逻辑
+  hideTip();
 });
 
 const today = new Date();
