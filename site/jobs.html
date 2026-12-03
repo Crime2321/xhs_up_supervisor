@@ -45,8 +45,9 @@ h1{font-size:18px;margin:0 0 4px}
 .s-wait{background:#dcdce4}
 .s-wait .blk{color:#8a8a96}
 .nowcol{outline:2px solid #2563eb;outline-offset:-2px}
-.tip{position:fixed;pointer-events:none;background:#26262e;color:#fff;font-size:11.5px;
- padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre}
+.tip{position:fixed;pointer-events:auto;background:#26262e;color:#fff;font-size:11.5px;
+ padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;white-space:pre;
+ user-select:text;cursor:text}
 .foot{margin-top:12px;font-size:11.5px;color:#9a9aa6}
 .err{color:#dc2626}
 </style>
@@ -179,6 +180,7 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("mouseover", (e) => {
+  if (e.target.closest("#tip")) return;
   const el = e.target.closest("[data-tip]");
   if (!el) return;
   TIP.textContent = el.dataset.tip;
@@ -187,13 +189,24 @@ document.addEventListener("mouseover", (e) => {
   TIP.style.left = Math.min(r.left, innerWidth - 240) + "px";
   TIP.style.top = Math.max(4, r.top - 70) + "px";
 });
-/* 鼠标移出格子即隐藏 */
+/* 鼠标离开格子但进入悬停框时不隐藏，两者都离开才隐藏 */
+let hideTimer = null;
 document.addEventListener("mouseout", (e) => {
+  if (e.target.closest("#tip")) {
+    if (e.relatedTarget && e.relatedTarget.closest("#tip")) return;
+    TIP.style.opacity = 0;
+    return;
+  }
   const el = e.target.closest("[data-tip]");
   if (!el) return;
   const to = e.relatedTarget;
-  if (to && el.contains(to)) return;
-  TIP.style.opacity = 0;
+  if (to && to.closest && to.closest("#tip")) return;
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { TIP.style.opacity = 0; }, 0);
+});
+/* 进入悬停框时取消隐藏 */
+document.addEventListener("mouseover", (e) => {
+  if (e.target.closest("#tip")) clearTimeout(hideTimer);
 });
 
 const today = new Date();
