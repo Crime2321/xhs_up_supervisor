@@ -96,6 +96,39 @@ def list_jobs():
     return out2
 
 
+def _run_id(date, trigger, blogger, tier):
+    """每次运行的唯一 ID：时间 + 博主 + tier，稳定可复现，方便对着日志查。
+
+    形如 20261203-115009-sy-1：
+      20261203  日期
+      115009    触发时刻（jitter 记录的那个时刻）
+      sy-1      博主代号 + tier
+
+    之所以不用自增序号，是因为序号会随查询区间变化——同一批日志换个
+    起始时间，序号就全变了，用户拿序号根本没法回头查。
+    """
+    import hashlib
+    compact_date = date.replace("-", "")
+    compact_time = trigger.replace(":", "")
+    code = _blogger_code(blogger)
+    return "%s-%s-%s-%d" % (compact_date, compact_time, code, tier)
+
+
+_BLOG_CODES = {
+    "夯夯挖宝": "hh", "cancan": "cc", "sadsay": "sd",
+    "小查饿了": "xc", "旺仔小哈哈": "wz", "男高地蛋": "ng",
+    "芳龄富婆Cattyllo": "fl", "詠詠詠兒": "yy", "鲨鱼小酥": "sy",
+}
+
+
+def _blogger_code(name):
+    """博主名 → 两字母代号。未知博主用名字哈希兜底，保证不重复。"""
+    if name in _BLOG_CODES:
+        return _BLOG_CODES[name]
+    import hashlib
+    return "x" + hashlib.md5(name.encode("utf-8")).hexdigest()[:3]
+
+
 def _parse_log():
     runs = []
     cur = None
@@ -115,13 +148,24 @@ def _parse_log():
                     cur["end"] = m.group(2)
                 cur = {"date": m.group(1), "blogger": m.group(4), "tier": int(m.group(3)),
                        "trigger": m.group(2), "start": None, "end": None, "fails": 0,
-                       "planned": 0, "failed_notes": 0, "ok": False}
+                       "planned": 0, "failed_notes": 0, "ok": False,
+                       "id": _run_id(m.group(1), m.group(2), m.group(4), int(m.group(3))),
+                       "attempts": 0, "failed_titles": []}
                 runs.append(cur)
                 continue
             if cur is not None and "light fail" in line:
                 cur["fails"] = (cur.get("fails") or 0) + 1
             if cur is not None and "&nbsp;" not in line and "连续 3 次抓取失败" in line:
                 cur["failed_notes"] = (cur.get("failed_notes") or 0) + 1
+                m_t = re.search(r"连续 3 次抓取失败\s*$", line)
+                if m_t:
+                    # 行形如 "  skip <标题>: 连续 3 次抓取失败"
+                    m_ti = re.search(r"\]\s+skip (\S[^:]*):\s*连续 3 次抓取失败", line)
+                    if m_ti:
+                        cur["failed_titles"].append(m_ti.group(1).strip())
+            m_at = re.search(r"--- tier \d+ attempt (\d+)/(\d+) ---", line)
+            if m_at and cur is not None:
+                cur["attempts"] = max(cur.get("attempts") or 0, int(m_at.group(1)))
             m_cu = re.search(r"catch-up: (\d+) registered", line)
             if m_cu and cur is not None:
                 cur["catchup"] = int(m_cu.group(1))
@@ -222,7 +266,9 @@ def build(start=None, end=None):
                 cells.append({"status": st, "trigger": r.get("trigger"),
                               "end": r.get("end"), "fails": fails,
                               "ok": max(0, total - bad), "total": total,
-                              "sched": sched.strftime("%H:%M")})
+                              "sched": sched.strftime("%H:%M"),
+                              "id": r.get("id"), "attempts": r.get("attempts") or 0,
+                              "failedTitles": r.get("failed_titles") or []})
             else:
                 if now < sched or (now - sched).total_seconds() / 60.0 <= GRACE_MIN:
                     st = "wait"
