@@ -193,8 +193,12 @@ document.addEventListener("mouseover", (e) => {
   TIP.textContent = el.dataset.tip;
   TIP.style.opacity = 1;
   const r = el.getBoundingClientRect();
+  // 框放在鼠标所指格子的正上方，留 8px 间隙；按框实际高度定位，避免矮框被推太远
   TIP.style.left = Math.min(r.left, innerWidth - 240) + "px";
-  TIP.style.top = Math.max(4, r.top - 70) + "px";
+  TIP.style.top = "0px";
+  const th = TIP.offsetHeight;
+  const top = r.top - th - 8;
+  TIP.style.top = (top < 4 ? r.bottom + 8 : top) + "px";
 });
 /* 鼠标离开格子但进入悬停框时不隐藏，两者都离开才隐藏 */
 let hideTimer = null;
