@@ -259,18 +259,15 @@ def build(start=None, end=None):
                 age = (now - sched).total_seconds() / 60.0
                 # 判定顺序很重要：
                 # 1) 没跑完（没有 OK/FAIL 收尾）且还在 2 小时内 → 运行中
-                # 2) 流水线 OK 且没有「该抓却一篇没抓到」→ done
-                #    重试过、中间失败过都能算成功；但一篇都没抓到且确实有抓取失败，
-                #    说明这次运行实际是失败的（脚本正常退出不代表抓取成功）
-                # 3) 其余（FAIL 收尾 / 超时未收尾 / 该抓的全没抓到）→ failed
+                # 2) 应读的笔记全部读到 → done。重试无所谓，中间失败过也无所谓，
+                #    只看最终结果：有一篇没读到就计为失败
+                # 3) 其余 → failed
                 total = r.get("planned") or 0
                 bad = r.get("failed_notes") or 0
                 got = max(0, total - bad)
-                # 真的一篇没抓到：有待抓笔记却全部失败，或压根没有待抓笔记但抓取报错
-                nothing = (got == 0) and (bad > 0 or fails > 0 or total > 0)
                 if age <= 120 and not r.get("finished"):
                     st = "run"
-                elif r.get("ok") and not nothing:
+                elif r.get("ok") and bad == 0:
                     st = "done"
                 else:
                     st = "failed"
