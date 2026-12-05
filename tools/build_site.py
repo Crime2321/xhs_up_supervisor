@@ -480,12 +480,6 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .tl-topline{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px}
 .tl-updated{font-size:10.5px;color:#b0b0b8;white-space:nowrap}
 .tl-tip{font-size:10.5px;color:#b0b0b8;margin-top:5px;line-height:1.5}
-.fbtn{margin-top:9px;width:100%;display:flex;align-items:center;gap:6px;background:#fafafb;border:1px solid #ececf1;
- border-radius:8px;padding:7px 9px;font-size:11.5px;color:#5a5a66;cursor:pointer;font-family:inherit}
-.fbtn:hover{background:#f4f4f7}
-.fbtn.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37}
-.fbtn .lbl{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fbtn .x{color:#b8b8c0;font-size:13px}
 .tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0;overscroll-behavior:contain}
 .charts{flex:1 1 50%;min-height:230px;border-top:1px solid #f0f0f4;padding:13px 14px 16px;
  display:flex;flex-direction:column;background:#fff;overflow:hidden;position:relative}
@@ -498,7 +492,6 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .tip-v i{width:7px;height:7px;border-radius:50%;background:#e01a37;display:inline-block}
 .tip-v b{font-weight:650;color:#1d1d1f;margin-left:2px}
 .ch-t{font-size:13px;font-weight:650;color:#1d1d1f;margin-bottom:9px;display:flex;align-items:center;gap:6px}
-.charts .fbtn{margin:0 0 9px}
 .ch-scroll{flex:1;min-height:0;overflow:hidden;touch-action:pan-y}
 .ch-inner{display:flex;flex-direction:column;height:100%;width:100%}
 .ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:10px;min-width:0}
@@ -534,26 +527,6 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .badge.D{background:#fdeaea;color:#c02b2b}
 .tl-empty{padding:26px 8px;text-align:center;color:#b0b0b8;font-size:11.5px;line-height:1.8}
 
-.calpop{position:fixed;z-index:120;background:#fff;border:1px solid #e6e6ec;border-radius:12px;
- box-shadow:0 12px 40px rgba(0,0,0,.15);padding:11px;width:258px;display:none}
-.calpop.show{display:block}
-.cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
-.cal-nav{width:23px;height:23px;border:0;background:#f6f6f9;border-radius:6px;cursor:pointer;color:#5a5a66;font-family:inherit}
-.cal-t{font-size:12px;font-weight:650}
-.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.cal-dow{font-size:9.5px;color:#b8b8c0;text-align:center;padding:2px 0;font-weight:600}
-.cal-day{font-size:11px;text-align:center;padding:5px 0;border-radius:6px;cursor:pointer;color:#3a3a44;position:relative}
-.cal-day:hover{background:#f4f4f8}
-.cal-day.out{color:#dcdce2;cursor:default}
-.cal-day.out:hover{background:transparent}
-.cal-day.rng{background:#fff0f2;border-radius:0}
-.cal-day.edge{background:#ff2442;color:#fff;font-weight:600}
-.cal-day.today::after{content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:#ff2442}
-.cal-day.edge.today::after{background:#fff}
-.cal-presets{display:flex;gap:5px;margin-top:9px}
-.cal-presets button{flex:1;border-radius:7px;border:1px solid #ececf1;background:#fff;padding:5px 2px;
- font-size:10.5px;cursor:pointer;font-family:inherit;color:#4a4a55;white-space:nowrap}
-.cal-presets button:hover{background:#fff2f4;border-color:#ffd0d7;color:#e01a37}
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:90;cursor:zoom-out;padding:20px}
 .lb.show{display:flex}
 .lb img{max-width:100%;max-height:100%;object-fit:contain}
@@ -625,9 +598,8 @@ const fmt = (n) => {
 const day = (s) => (s || "").slice(0, 10) || "—";
 const src = (k) => D.pool[k] || "";
 
-const state = { blogger: "", noteIdx: 0, sort: "update", filter: { start: null, end: null },
-                chartRange: { preset: "all", all: true }, calTarget: "tl",
-  cal: { y: null, m: null, start: null, end: null }, L: null, R: null, imgL: 0, imgR: 0 };
+const state = { blogger: "", noteIdx: 0, sort: "update",
+                L: null, R: null, imgPage: 0 };
 
 const visibleNotes = () => {
   const list = D.notes.filter(n => n.blogger === state.blogger);
@@ -666,7 +638,7 @@ function resetCommits(n) {
     state.L = list[0].hash;
     state.R = null;
   }
-  state.imgL = 0; state.imgR = 0;
+  state.imgPage = 0;
   // 手机端默认展示有内容的那一栏
   if (isMobile()) setSide(state.R ? "right" : "left");
 }
@@ -830,15 +802,42 @@ function renderList() {
 }
 
 /* ---------- compare ---------- */
+function imageLens(n) {
+  const sl = snapOf(state.L, n), sr = snapOf(state.R, n);
+  const lenL = Math.max(1, sl && sl.images ? sl.images.length : 1);
+  const lenR = Math.max(1, sr && sr.images ? sr.images.length : 1);
+  return [lenL, lenR];
+}
+function maxImagePage(n) {
+  const [l, r] = imageLens(n);
+  return Math.max(0, Math.max(l, r) - 1);
+}
+function gotoPage(p) {
+  const n = currentNote();
+  state.imgPage = Math.max(0, Math.min(p, maxImagePage(n)));
+  applyTracks();
+}
+
+function changedParts(a, b) {  if (!a || !b) return [];
+  const out = [];
+  if ((a.title || "") !== (b.title || "")) out.push("标题");
+  if ((a.content || "") !== (b.content || "")) out.push("正文");
+  if (JSON.stringify(a.tags || []) !== JSON.stringify(b.tags || [])) out.push("标签");
+  if (JSON.stringify(a.images || []) !== JSON.stringify(b.images || [])) out.push("图片");
+  return out;
+}
+
 function paneHTML(side, hash, n) {
   const s = snapOf(hash, n);
   const c = hash ? D.commits.find(x => x.hash === hash) : null;
   const otherS = snapOf(side === "left" ? state.R : state.L, n);
   const sum = diffSummary(side === "right" ? otherS : null, s);
   const lbl = side === "left" ? "基准" : "对比";
+  const _sl = snapOf(state.L, n), _sr = snapOf(state.R, n);
+  const parts = changedParts(_sl, _sr);
   const badge = side === "right" && hash && s
-    ? (sum.count
-        ? `<span class="diffchip has">${sum.count} 处更新</span>`
+    ? (parts.length
+        ? `<span class="diffchip has">${parts.join(" · ")}</span>`
         : `<span class="diffchip">无变化</span>`)
     : "";
   const stamp = s ? (s.crawlTime || "") : "";
@@ -864,11 +863,12 @@ function paneHTML(side, hash, n) {
   // 基准栏渲染自己的图片、对比栏渲染对比快照的图片；
   // 此前写死 cur.images，导致左栏显示的是右栏的图，看起来「基准图和对比图一样」。
   const imgs = side === "left" ? (base.images || []) : (cur.images || []);
-  const idx = Math.min(side === "left" ? state.imgL : state.imgR, Math.max(0, imgs.length - 1));
+  const maxPage = maxImagePage(n);
+  const idx = Math.min(state.imgPage, Math.max(0, imgs.length - 1));
   const imgChanged = base && cur && JSON.stringify(base.images || []) !== JSON.stringify(cur.images || []);
   const nav = imgs.length > 1
-    ? `<button class="nav prev" data-side="${side}" data-d="-1">‹</button>
-       <button class="nav next" data-side="${side}" data-d="1">›</button>
+    ? `<button class="nav prev" data-side="${side}" data-d="-1"${state.imgPage <= 0 ? " disabled" : ""}>‹</button>
+       <button class="nav next" data-side="${side}" data-d="1"${state.imgPage >= maxPage ? " disabled" : ""}>›</button>
        <div class="idx" data-side="${side}">${idx + 1}/${imgs.length}</div>` : "";
   const track = imgs.length
     ? `<div class="mtrack" data-side="${side}" style="transform:translateX(-${idx * 100}%)">
@@ -995,18 +995,26 @@ function renderCompare() {
 
 /* ---------- 跟手拖动 ---------- */
 function applyTracks() {
+  const n = currentNote();
   document.querySelectorAll(".mtrack").forEach(t => {
     const left = t.dataset.side === "left";
-    const idx = left ? state.imgL : state.imgR;
+    const s = snapOf(left ? state.L : state.R, n);
+    const len = Math.max(1, s && s.images ? s.images.length : 1);
+    const idx = Math.min(state.imgPage, len - 1);
     t.style.transition = "";
     t.style.transform = "translateX(-" + idx * 100 + "%)";
   });
   document.querySelectorAll(".pmedia .idx").forEach(el => {
     const left = el.dataset.side === "left";
-    const n = currentNote();
     const s = snapOf(left ? state.L : state.R, n);
     const len = Math.max(1, s && s.images ? s.images.length : 1);
-    el.textContent = ((left ? state.imgL : state.imgR) + 1) + "/" + len;
+    el.textContent = (Math.min(state.imgPage, len - 1) + 1) + "/" + len;
+  });
+  // 翻页按钮的可用状态
+  const maxP = maxImagePage(n);
+  document.querySelectorAll(".pmedia .nav").forEach(btn => {
+    const d = Number(btn.dataset.d);
+    btn.disabled = d < 0 ? state.imgPage <= 0 : state.imgPage >= maxP;
   });
 }
 
@@ -1039,7 +1047,7 @@ function attachImageDrag() {
         if (Math.abs(dy) > Math.abs(dx)) { dragging = false; track.style.transition = ""; applyTracks(); return; }
         decided = true;
       }
-      const idx = side === "left" ? state.imgL : state.imgR;
+      const idx = Math.min(state.imgPage, len - 1);
       const atStart = idx === 0 && dx > 0;          // 第一张再往右拉：阻尼，不回绕
       const atEnd = idx === len - 1 && dx < 0;      // 最后一张再往左拉：阻尼
       const offset = (atStart || atEnd) ? dx * 0.25 : dx;
@@ -1049,11 +1057,11 @@ function attachImageDrag() {
     media.addEventListener("touchend", () => {
       if (!dragging) return;
       dragging = false;
-      const idx = side === "left" ? state.imgL : state.imgR;
+      const idx = Math.min(state.imgPage, len - 1);
       const w = media.clientWidth || 1;
-      let next = idx;
-      if (dx <= -w * 0.18) next = Math.min(len - 1, idx + 1);
-      else if (dx >= w * 0.18) next = Math.max(0, idx - 1);
+      let next = state.imgPage;
+      if (dx <= -w * 0.18) next = state.imgPage + 1;
+      else if (dx >= w * 0.18) next = state.imgPage - 1;
       setImageIndex(next);
     }, { passive: true });
   });
@@ -1061,11 +1069,7 @@ function attachImageDrag() {
 
 function setImageIndex(idx) {
   const n = currentNote();
-  const sl = snapOf(state.L, n), sr = snapOf(state.R, n);
-  const lenL = Math.max(1, sl && sl.images ? sl.images.length : 1);
-  const lenR = Math.max(1, sr && sr.images ? sr.images.length : 1);
-  state.imgL = Math.min(idx, lenL - 1);
-  state.imgR = Math.min(idx, lenR - 1);
+  state.imgPage = Math.max(0, Math.min(idx, maxImagePage(n)));
   applyTracks();
 }
 
@@ -1149,11 +1153,6 @@ function syncScroll() {
 }
 
 /* ---------- timeline ---------- */
-function inRange(d) {
-  if (!state.filter.start) return true;
-  const end = state.filter.end || state.filter.start;
-  return d >= state.filter.start && d <= end;
-}
 function commitTime(c, n) {
   const s = snapOf(c.hash, n) || {};
   // 优先用内容变更时间，其次用该版本被捕获的时间，最后才退回发布时间
@@ -1164,16 +1163,9 @@ function renderTimeline() {
   renderCharts();
   const n = currentNote();
   const all = noteCommits(n);
-  const list = all.filter(c => inRange(commitTime(c, n).slice(0, 10)));
-  const PRESET_LABEL = { "24h": "近24小时", today: "当日", "5d": "近5日", all: "全部" };
-  $("#flbl").textContent = state.filter.preset
-    ? PRESET_LABEL[state.filter.preset]
-    : !state.filter.start ? "全部"
-      : (state.filter.end && state.filter.end !== state.filter.start
-          ? state.filter.start + " ~ " + state.filter.end : state.filter.start);
-  $("#fbtn").classList.toggle("on", !!state.filter.start);
+  const list = all;
   if (!list.length) {
-    $("#tlbody").innerHTML = '<div class="tl-empty">' + (all.length ? "该时间段内没有记录" : "这篇笔记还没有提交记录") + "</div>";
+    $("#tlbody").innerHTML = '<div class="tl-empty">' + "这篇笔记还没有提交记录" + "</div>";
     return;
   }
   const name = { A: "新增", M: "修改", D: "删除" };
@@ -1274,12 +1266,8 @@ function bucketize(hist, bh) {
 }
 
 function chartRangeMs() {
-  const now = Date.now();
-  const r = state.chartRange || {};
-  if (r.all) return [-Infinity, Infinity];
-  const end = r.end ? r.end.getTime() + 86400000 - 1 : now;
-  const start = r.start ? r.start.getTime() : now - 86400000;
-  return [start, end];
+  // 不提供时间筛选：始终展示全部历史
+  return [-Infinity, Infinity];
 }
 
 function bucketTimeMs(label) {
@@ -1299,15 +1287,6 @@ function fmtDay(d) {
 function ymdDate(s) {
   const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
-}
-function bindChartFilter() {
-  const b = $("#cfbtn"), x = $("#cfclear");
-  if (b) b.onclick = (e) => { e.stopPropagation(); openCal("chart", b); };
-  if (x) x.onclick = (e) => {
-    e.stopPropagation();
-    state.chartRange = null;
-    renderCharts();
-  };
 }
 
 function renderCharts() {
@@ -1336,31 +1315,20 @@ function renderCharts() {
   const bh = inRange.length ? Math.max(...inRange.map(levelOf)) : bhAge;
   box.dataset.bh = String(bh);     // 便于调试：当前横轴粒度（1/6/24 小时）
   const hist = bucketize(inRange, bh);
-  const CH_PRESET = { "24h": "近24小时", today: "当日", "5d": "近5日", all: "全部" };
-  const label = (state.chartRange && state.chartRange.preset) ? CH_PRESET[state.chartRange.preset]
-    : (state.chartRange && state.chartRange.start)
-      ? (fmtDay(state.chartRange.start) === fmtDay(state.chartRange.end || state.chartRange.start)
-          ? fmtDay(state.chartRange.start)
-          : fmtDay(state.chartRange.start) + " ~ " + fmtDay(state.chartRange.end || state.chartRange.start))
-      : "近24小时";
-  const btn = '<button class="fbtn" id="cfbtn"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg><span class="lbl" id="cflbl">' + esc(label) +
-    '</span><span class="x" id="cfclear">' + (state.chartRange ? "×" : "") + "</span></button>";
   if (!hist.length) {
-    box.innerHTML = head + btn + '<div class="ch-empty">该时间段内没有数据</div>';
-    bindChartFilter();
+    box.innerHTML = head + '<div class="ch-empty">暂无数据</div>';
     return;
   }
   const series = [["赞", "赞"], ["藏", "藏"], ["评", "评"]].map(([label2, key]) => ({
     label: label2, vals: hist.map(h => Number(h[key]) || 0), times: hist.map(h => h.t || "")
   }));
 
-  box.innerHTML = head + btn +
+  box.innerHTML = head +
     '<div class="ch-scroll" id="chscroll"><div class="ch-inner" id="chinner">' +
     series.map(s =>
       '<div class="ch-row"><span class="ch-lab">' + s.label + '</span>' +
       '<svg class="ch-svg"></svg></div>').join("") +
     "</div></div>" + '<div class="ch-tip" id="chtip"></div>';
-  bindChartFilter();
 
   // 图表始终适配容器宽度：点多了靠手指滑动查看各个点的数值，不做横向滚动
   const scroller = $("#chscroll"), inner = $("#chinner");
@@ -1595,126 +1563,7 @@ const UX = (() => {
 
 function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); }
 
-/* ---------- calendar ---------- */
-const pad = (x) => String(x).padStart(2, "0");
-const ymd = (y, m, d) => y + "-" + pad(m + 1) + "-" + pad(d);
-const today = new Date().toISOString().slice(0, 10);
-function renderCal() {
-  const y = state.cal.y, m = state.cal.m;
-  const sd = new Date(y, m, 1).getDay();
-  const dim = new Date(y, m + 1, 0).getDate();
-  const pd = new Date(y, m, 0).getDate();
-  const cells = [];
-  for (let i = sd - 1; i >= 0; i--) cells.push({ d: pd - i, out: 1 });
-  for (let d = 1; d <= dim; d++) cells.push({ d, out: 0 });
-  while (cells.length % 7) cells.push({ d: cells.length - dim - sd + 1, out: 1 });
-  const inSel = c => {
-    if (c.out || !state.cal.start) return false;
-    const s = ymd(y, m, c.d), a = state.cal.start, b = state.cal.end;
-    return b ? (s >= a && s <= b) : s === a;
-  };
-  const edge = c => {
-    if (c.out || !state.cal.start) return false;
-    const s = ymd(y, m, c.d);
-    return s === state.cal.start || s === (state.cal.end || state.cal.start);
-  };
-  const dow = ["日","一","二","三","四","五","六"].map(x => '<div class="cal-dow">' + x + "</div>").join("");
-  const body = cells.map(c => {
-    const s = ymd(y, m, c.d);
-    const cls = ["cal-day", c.out ? "out" : "", edge(c) ? "edge" : "", (!edge(c) && inSel(c)) ? "rng" : "",
-                 s === today ? "today" : ""].join(" ");
-    return '<div class="' + cls + '" data-day="' + (c.out ? "" : s) + '">' + c.d + "</div>";
-  }).join("");
-  $("#calbody").innerHTML = `<div class="cal-top"><button class="cal-nav" data-nav="-1">‹</button>
-    <div class="cal-t">${y} 年 ${m + 1} 月</div><button class="cal-nav" data-nav="1">›</button></div>
-    <div class="cal-grid">${dow}${body}</div>`;
-  $("#calbody").querySelectorAll("[data-nav]").forEach(b => b.onclick = (ev) => {
-    ev.stopPropagation();     // 重渲染会让被点节点脱离，冒泡到 document 会被当成“点外部”
-    let nm = state.cal.m + Number(b.dataset.nav), ny = state.cal.y;
-    if (nm < 0) { nm = 11; ny--; } if (nm > 11) { nm = 0; ny++; }
-    state.cal.m = nm; state.cal.y = ny; renderCal();
-  });
-  $("#calbody").querySelectorAll(".cal-day:not(.out)").forEach(el => el.onclick = (ev) => {
-    ev.stopPropagation();
-    const s = el.dataset.day;
-    if (!state.cal.start || state.cal.end) {
-      state.cal.start = s;
-      state.cal.end = null;
-      renderCal();
-      return;      // 选完第一天保持打开，等第二天
-    }
-    if (s < state.cal.start) { state.cal.end = state.cal.start; state.cal.start = s; }
-    else { state.cal.end = s; }
-    renderCal();
-    applyCal();    // 选完第二天才应用并关闭
-  });
-}
-
-function applyPreset(kind) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let start = null, end = null, all = false;
-  if (kind === "24h") { start = new Date(now.getTime() - 86400000); end = now; }
-  else if (kind === "today") { start = today; end = today; }
-  else if (kind === "5d") { start = new Date(today.getTime() - 4 * 86400000); end = today; }
-  else { all = true; }
-
-  if (state.calTarget === "chart") {
-    state.chartRange = all ? { preset: "all", all: true } : { preset: kind, start, end };
-    renderCharts();
-  } else {
-    if (all) {
-      state.filter.start = null; state.filter.end = null; state.filter.preset = "all";
-    } else if (kind === "24h") {
-      const y = new Date(today.getTime() - 86400000);
-      state.filter.start = fmtDay(y); state.filter.end = fmtDay(today); state.filter.preset = "24h";
-    } else {
-      state.filter.start = fmtDay(start); state.filter.end = fmtDay(end); state.filter.preset = kind;
-    }
-    renderTimeline();
-  }
-  state.cal.start = null;
-  state.cal.end = null;
-  $("#calpop").classList.remove("show");
-}
-
-function applyCal() {
-  if (state.calTarget === "chart") {
-    const s = state.cal.start, e2 = state.cal.end || state.cal.start;
-    state.chartRange = s ? { start: ymdDate(s), end: ymdDate(e2) } : null;
-    $("#calpop").classList.remove("show");
-    renderCharts();
-  } else {
-    state.filter.start = state.cal.start;
-    state.filter.end = state.cal.end || state.cal.start;
-    state.filter.preset = state.cal.start ? null : "all";
-    $("#calpop").classList.remove("show");
-    renderTimeline();
-  }
-}
-
-function openCal(target, anchor) {
-  state.calTarget = target || "tl";
-  const d = new Date();
-  state.cal.y = d.getFullYear();
-  state.cal.m = d.getMonth();
-  if (state.calTarget === "chart") {
-    const r = state.chartRange || {};
-    state.cal.start = r.start ? fmtDay(r.start) : null;
-    state.cal.end = r.end ? fmtDay(r.end) : null;
-  } else {
-    state.cal.start = state.filter.start;
-    state.cal.end = state.filter.end;
-  }
-  renderCal();
-  const pop = $("#calpop");
-  const el = anchor || $("#fbtn");
-  const r = el.getBoundingClientRect();
-  pop.classList.add("show");
-  pop.style.left = Math.max(8, Math.min(r.left - 30, window.innerWidth - 270)) + "px";
-  pop.style.top = Math.min(r.bottom + 6, window.innerHeight - 390) + "px";
-}
-
+/* ---------- 移动端交互 ---------- */
 /* ---------- 移动端交互 ---------- */
 const mq = window.matchMedia("(max-width:1024px)");
 const isMobile = () => mq.matches;
@@ -1756,23 +1605,29 @@ function setSide(side) {
 
 function stepImage(d) {
   const n = currentNote();
-  const sl = snapOf(state.L, n), sr = snapOf(state.R, n);
-  const lenL = Math.max(1, (sl && sl.images ? sl.images.length : 1));
-  const lenR = Math.max(1, (sr && sr.images ? sr.images.length : 1));
-  if (lenL <= 1 && lenR <= 1) return;
-
-  state.imgL = (state.imgL + d + lenL) % lenL;
-  state.imgR = (state.imgR + d + lenR) % lenR;
+  const maxP = maxImagePage(n);
+  if (maxP <= 0) return;
+  // 不回绕：到头就停
+  const next = Math.max(0, Math.min(state.imgPage + d, maxP));
+  if (next === state.imgPage) return;
+  state.imgPage = next;
 
   // 只做位移，不重建 DOM，才有滑动过渡
   document.querySelectorAll(".mtrack").forEach(t => {
     const left = t.dataset.side === "left";
-    t.style.transform = "translateX(-" + ((left ? state.imgL : state.imgR) * 100) + "%)";
+    const s = snapOf(left ? state.L : state.R, n);
+    const len = Math.max(1, s && s.images ? s.images.length : 1);
+    t.style.transform = "translateX(-" + Math.min(state.imgPage, len - 1) * 100 + "%)";
   });
   document.querySelectorAll(".pmedia .idx").forEach(el => {
     const left = el.dataset.side === "left";
-    const len = left ? lenL : lenR;
-    el.textContent = ((left ? state.imgL : state.imgR) + 1) + "/" + len;
+    const s = snapOf(left ? state.L : state.R, n);
+    const len = Math.max(1, s && s.images ? s.images.length : 1);
+    el.textContent = (Math.min(state.imgPage, len - 1) + 1) + "/" + len;
+  });
+  document.querySelectorAll(".pmedia .nav").forEach(btn => {
+    const dd = Number(btn.dataset.d);
+    btn.disabled = dd < 0 ? state.imgPage <= 0 : state.imgPage >= maxP;
   });
 }
 
@@ -1827,21 +1682,9 @@ $("#tlupdated").textContent = D.builtAt ? "抓取于 " + D.builtAt : "";
 document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
   state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
 });
-$("#fbtn").onclick = (e) => { e.stopPropagation(); openCal("tl", e.currentTarget); };
-$("#fclear").onclick = (e) => { e.stopPropagation(); state.filter.start = null; state.filter.end = null; state.filter.preset = "all"; renderTimeline(); };
-$("#calapply") && ($("#calapply").onclick = () => applyCal());
-document.querySelectorAll(".cal-presets button").forEach(b => b.onclick = (ev) => {
-  ev.stopPropagation();
-  applyPreset(b.dataset.p);
-});
-document.addEventListener("click", (e) => {
-  const pop = $("#calpop");
-  if (pop.classList.contains("show") && !pop.contains(e.target) && !$("#fbtn").contains(e.target)
-      && !($("#cfbtn") && $("#cfbtn").contains(e.target))) pop.classList.remove("show");
-});
 $("#lb").onclick = () => $("#lb").classList.remove("show");
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { $("#lb").classList.remove("show"); $("#calpop").classList.remove("show"); }
+  if (e.key === "Escape") $("#lb").classList.remove("show");
 });
 """
 
@@ -1875,10 +1718,6 @@ HTML = """<!DOCTYPE html>
         <span class="tl-updated" id="tlupdated"></span>
       </div>
       <div class="tl-h"><span class="dot"></span>抓取记录</div>
-      <button class="fbtn" id="fbtn" data-anchor="filter-btn">
-        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
-        <span class="lbl" id="flbl"></span><span class="x" id="fclear">×</span>
-      </button>
     </div>
     <div class="tl-body" id="tlbody"></div>
     <div class="charts" id="charts" data-anchor="chart-panel"></div>
@@ -1897,15 +1736,6 @@ HTML = """<!DOCTYPE html>
 <div class="sheet" id="sheet">
   <button id="sh-left">设为基准</button>
   <button id="sh-right">设为对比</button>
-</div>
-<div class="calpop" id="calpop">
-  <div id="calbody"></div>
-  <div class="cal-presets">
-    <button data-p="24h">近24小时</button>
-    <button data-p="today">当日</button>
-    <button data-p="5d">近5日</button>
-    <button data-p="all">全部</button>
-  </div>
 </div>
 <div class="lb" id="lb"><img id="lbimg" src="" alt=""></div>
 <script>const DATA = __DATA__;</script>
