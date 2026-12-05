@@ -49,6 +49,26 @@ def mime_of(path):
 
 IMG_DIR = os.path.join(ROOT, "site", "images")
 
+THUMB_DIR = os.path.join(os.path.dirname(IMG_DIR), "thumbs")
+
+
+def ensure_thumb(name, size=96):
+    """为 images/<name> 生成 96px 方图缩略图，构建时缓存。"""
+    src = os.path.join(IMG_DIR, name)
+    if not os.path.isfile(src):
+        return ""
+    os.makedirs(THUMB_DIR, exist_ok=True)
+    dst = os.path.join(THUMB_DIR, os.path.splitext(name)[0] + ".webp")
+    if not os.path.isfile(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+        try:
+            subprocess.run(["convert", src, "-resize", "%dx%d^" % (size, size),
+                            "-gravity", "center", "-extent", "%dx%d" % (size, size),
+                            "-quality", "72", dst], capture_output=True, timeout=20)
+        except Exception:
+            return ""
+    return ("thumbs/" + os.path.basename(dst)) if os.path.isfile(dst) else ""
+
+
 
 def pool_bytes(blob, path):
     """把图片写到 site/images/，返回内容哈希；同一内容只存一份。"""
@@ -364,16 +384,64 @@ CSS = r"""
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
  background:#f2f2f5;color:#1d1d1f;font-size:14px;-webkit-font-smoothing:antialiased}
-.app{display:grid;grid-template-columns:252px minmax(0,1fr) 308px;height:100vh;height:100dvh;overflow:hidden}
+.app{display:grid;height:100vh;height:100dvh;overflow:hidden;padding:12px;gap:12px;background:linear-gradient(160deg,#FDFCFD 0%,#FFFFFF 38%,#FFF7F9 100%);
+ grid-template-columns:300px minmax(0,1fr) minmax(0,1fr) 270px 76px;
+ grid-template-rows:minmax(0,0.85fr) minmax(0,1.15fr);
+ grid-template-areas:"left cmp cmp tl tools" "left cmp cmp charts charts";
+ --xhs:#ff2442;--xhs-d:#e01a37;--pink:#fff1f3;--pink2:#ffe3e8;
+ --ink1:#16161d;--ink2:#55555f;--ink3:#9a9aa6;--line:rgba(16,16,24,.07);--card2:#fafafb}
+.card,.side .side-top,.notes-card,.tl,.tools,.charts{background:linear-gradient(180deg,#FFFFFF 0%,#FDFDFE 100%);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(16,16,24,.04),0 10px 28px rgba(16,16,24,.045)}
+.side{grid-area:left;display:flex;flex-direction:column;gap:12px;min-height:0;border:0;box-shadow:none;background:transparent}
+.side .side-top{padding:14px;flex:none}
+.notes-card{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff;
+ border:1px solid var(--line);border-radius:18px;overflow:hidden;
+ box-shadow:0 1px 2px rgba(16,16,24,.04),0 10px 28px rgba(16,16,24,.045)}
+.notes-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);flex:none}
+.notes-head .nh-t{font-size:12px;font-weight:650;color:var(--ink1);margin-right:auto}
+.side .note-list{flex:1;min-height:0;padding:10px;overflow-y:auto;background:transparent;border:0;
+ border-radius:0;box-shadow:none}
+.main{grid-area:cmp;display:flex;min-height:0;overflow:hidden;padding:0;background:transparent}
+.tl{grid-area:tl;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tools{grid-area:tools;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;padding:14px 0 18px;min-height:0}
+.tool-time{font-size:10px;color:var(--ink3);text-align:center;line-height:1.35;font-variant-numeric:tabular-nums;padding:2px 0 2px;flex:none}
+.tool-ico{width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;color:#9a9aa6;cursor:pointer;border-radius:11px;transition:color .16s,background .16s}
+.tool-ico svg{width:17px;height:17px}
+.tool-ico:hover{color:#e01a37;background:#fff1f3}
+
+
+
+.charts{grid-area:charts;min-height:0;border-top:0;padding:12px 13px 12px}
 .scroll{overflow-y:auto;height:100%}
 .scroll::-webkit-scrollbar{width:7px}
 .scroll::-webkit-scrollbar-thumb{background:#d8d8de;border-radius:7px}
 .note-list,.tl-body,.pinfo,.info{scrollbar-width:none;-ms-overflow-style:none}
 .note-list::-webkit-scrollbar,.tl-body::-webkit-scrollbar,
 .pinfo::-webkit-scrollbar,.info::-webkit-scrollbar{width:0;height:0;display:none}
-.side{background:#fff;border-right:1px solid #ebebef;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.side{background:transparent;border:0;display:flex;flex-direction:column;min-height:0;overflow:visible}
 .side-top{padding:14px 14px 11px;border-bottom:1px solid #f2f2f5}
 .bsearch{position:relative;margin-bottom:10px}
+/* ---- 博主滚轮选择器 ---- */
+.wheel{position:relative;height:168px;overflow:hidden;border-radius:16px;background:var(--card2);user-select:none;-webkit-user-select:none;cursor:ns-resize;
+ -webkit-mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent);
+ mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent)}
+.wheel-track{position:absolute;left:0;right:0;top:0;will-change:transform;
+ transition:transform .34s cubic-bezier(.22,.61,.36,1)}
+.wheel-item{height:56px;display:flex;align-items:center;gap:10px;padding:0 14px;
+ font-size:13px;color:var(--ink3);transition:color .18s,opacity .18s,filter .18s,transform .18s;
+ white-space:nowrap;overflow:hidden}
+.wheel-item .wav{width:26px;height:26px;border-radius:9px;object-fit:cover;flex:none;
+ background:#e9e9ef;transition:width .2s,height .2s,border-radius .2s}
+.wheel-item .wnm{overflow:hidden;text-overflow:ellipsis}
+.wheel-item.cur{border-radius:12px;background:#fff;border:1px solid var(--line);
+ box-shadow:0 1px 2px rgba(16,16,24,.05);color:var(--ink1);font-weight:650;font-size:14px}
+.wheel-item.cur .wav{width:32px;height:32px;border-radius:10px}
+.wheel-item.near{opacity:.5;filter:blur(.6px)}
+.wheel-item.far{opacity:.22;filter:blur(1.3px)}
+.wheel-band{position:absolute;left:8px;right:8px;top:44px;height:44px;border-radius:11px;
+ background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,16,24,.05);z-index:-1}
+.wheel-dots{display:flex;justify-content:center;gap:5px;margin-top:7px}
+.wheel-dots i{width:5px;height:5px;border-radius:50%;background:#dedee6;transition:background .2s,width .2s}
+.wheel-dots i.on{background:var(--xhs);width:14px;border-radius:3px}
 .bselect{width:100%;padding:7px 8px;border:1px solid #e6e6ec;border-radius:9px;
  font-size:12.5px;font-family:inherit;color:#26262e;background:#fafafb;outline:none;cursor:pointer}
 .bselect:focus{border-color:#ffd0d7;background-color:#fff;box-shadow:0 0 0 3px rgba(224,26,55,.08)}
@@ -392,35 +460,52 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
  font-size:11.5px;color:#7a7a86;cursor:pointer;font-family:inherit}
 .sortbar button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
 .note-list{padding:10px;overflow-y:auto;flex:1;min-height:0}
-.note-item{padding:10px 11px 9px;border-radius:10px;cursor:pointer;margin-bottom:4px}
-.note-item:hover{background:#f7f7f9}
-.note-item.active{background:#fff0f2;box-shadow:inset 2px 0 0 #ff2442}
-.ni-times{font-size:10px;color:#bcbcc4;margin-bottom:4px}
-.ni-title{font-size:12.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#2b2b33}
-.note-item.active .ni-title{font-weight:600;color:#111}
-.ni-meta{font-size:10.5px;color:#a8a8b2;margin-top:5px;display:flex;gap:9px}
-.ni-meta .h{color:#ff2442}
-.pin{font-size:9px;background:#ffe9ec;color:#e01a37;border-radius:4px;padding:0 4px;margin-right:4px}
+/* ---- 笔记卡片 ---- */
+.ncard{position:relative;display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;
+ cursor:pointer;margin-bottom:8px;background:#fff;border:1px solid var(--line);
+ transition:transform .16s ease,box-shadow .16s ease,background .16s ease,border-color .16s ease}
+.ncard:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(16,16,24,.07);border-color:#e3e3ea}
+.ncard.active{background:var(--pink);border-color:#ffd7de}
+.ncard .nbar{position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;
+ background:transparent;transition:background .2s}
+
+
+.nthumb{width:52px;height:52px;border-radius:10px;flex:none;overflow:hidden;background:#f1f1f5;
+ display:flex;align-items:center;justify-content:center;color:#c3c3cc;font-size:15px}
+.nthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.nbody{min-width:0;flex:1}
+.ntitle{font-size:12.5px;line-height:1.45;color:var(--ink2);
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ncard.active .ntitle{color:var(--ink1);font-weight:600}
+.ntimes{font-size:10px;color:#b6b6c0;margin-top:4px;font-variant-numeric:tabular-nums}
+.ndot{position:absolute;right:9px;top:9px;width:6px;height:6px;border-radius:50%;background:#dcdce4}
+.ndot.edit{background:var(--xhs);box-shadow:0 0 0 3px rgba(255,36,66,.13)}
+.ndot.new{background:#2f6fed;box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.ncard.in{animation:ncard-in .34s cubic-bezier(.22,.61,.36,1) both;animation-delay:var(--d,0ms)}
+@keyframes ncard-in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.pin{font-size:9px;background:#ffe9ec;color:var(--xhs-d);border-radius:4px;padding:0 4px;margin-right:4px}
 .mark{font-size:9px;font-weight:700;border-radius:4px;padding:0 4px;margin-right:4px;display:inline-block;vertical-align:1px}
 .mark.new{background:#e6efff;color:#1a5fd0}
 .mark.bang{background:#ffd400;color:#4a3600;padding:0 6px;font-size:10px;
  box-shadow:0 0 0 1px rgba(214,164,0,.45),0 2px 6px rgba(214,164,0,.35)}
 
-.main{background:#f2f2f5;padding:16px;overflow:hidden}
-.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:100%}
-.pane{display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow-y:auto;
- box-shadow:0 1px 3px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.05);min-width:0;
+.main{background:transparent;padding:0}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:0;height:100%;border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(16,16,24,.05)}
+.pane{display:flex;flex-direction:column;background:#fff;overflow-y:auto;min-width:0;
  scrollbar-width:none;-ms-overflow-style:none}
+.cmp .pane:first-child{border-radius:0;border:0;background:linear-gradient(90deg,#f7f7f9,#fdfdfe 45%,#fff);box-shadow:inset -16px 0 24px -20px rgba(16,16,24,.22)}
+.cmp .pane:last-child{border-radius:0;border:0;background:linear-gradient(90deg,#FFFFFF 0%,#FEFAFB 58%,#FDF5F7 100%)}
 .pane::-webkit-scrollbar{width:0;height:0;display:none}
 .pane.drag{outline:2px dashed #ff2442;outline-offset:-4px}
-.slot{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #f2f2f5;background:#fbfbfc;min-height:44px}
-.slot .side-lbl{font-size:10px;font-weight:700;color:#fff;background:#8a8a96;border-radius:4px;padding:1px 5px;flex:none}
-.slot.left .side-lbl{background:#57606a}
-.slot.right .side-lbl{background:#1f883d}
+.slot{position:relative;display:flex;align-items:center;justify-content:center;padding:11px 12px;border-bottom:1px solid var(--line);background:transparent;min-height:46px}
+.slot .when{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+
+
 .slot .chip{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#fff;border:1px solid #e6e6ec;
  border-radius:6px;padding:2px 7px;color:#3a3a44}
-.slot .when{font-size:10.5px;color:#a8a8b2}
-.slot-tools{margin-left:auto;display:flex;align-items:center;gap:7px}
+
+.slot-tools{position:absolute;right:10px;display:flex;align-items:center;gap:8px}
+.slot .chg{font-size:11px;color:var(--xhs-d);background:var(--pink);border-radius:6px;padding:1px 7px}
 .slot-x{border:0;background:none;color:#b8b8c0;font-size:15px;line-height:1;cursor:pointer;padding:0 2px;font-family:inherit}
 .slot-x:hover{color:#e01a37}
 .diffchip{font-size:10px;background:#f2f4f7;color:#8a8a96;border:1px solid #e8eaee;border-radius:5px;padding:1px 6px;white-space:nowrap}
@@ -428,9 +513,21 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
 .pmedia{position:relative;width:100%;max-width:780px;aspect-ratio:4/3;margin:0 auto;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+
+.pghost{position:relative;width:100%;display:block}
+.glow-ring{position:absolute;inset:0;border-radius:11px;padding:3px;pointer-events:none;background:conic-gradient(from var(--ga),transparent 0 56%,var(--glow) 75%,transparent 96% 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;filter:drop-shadow(0 0 4px var(--glow));animation:ringspin 7s linear infinite}
+@property --ga{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes ringspin{from{--ga:0deg}to{--ga:360deg}}
+.g-low{--glow:#e01a37}
+.g-high{--glow:#3ee6cd}
+@keyframes glowpulse{0%,100%{opacity:.95}50%{opacity:.35}}
+.pmedia.changed-left{--glow:#e01a37}
+.pmedia.changed-right{--glow:#16a34a}
+ 50%{outline-color:color-mix(in srgb,var(--glow) 35%,transparent);outline-offset:8px}}
+@keyframes ring{from{--a:0deg}to{--a:360deg}}
+
 .mtrack{display:flex;width:100%;height:100%;transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
 .mtrack img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
-.pmedia.changed{box-shadow:inset 0 0 0 3px #2ea043}
 .imgbadge{position:absolute;top:8px;left:8px;background:#1f883d;color:#fff;font-size:10px;padding:2px 7px;border-radius:5px}
 .pmedia .nav{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;
  background:rgba(0,0,0,.4);color:#fff;cursor:pointer;font-size:15px}
@@ -470,19 +567,17 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .down{color:#cf222e;font-weight:700}
 .p-empty{padding:30px 10px;text-align:center;color:#b0b0b8;font-size:11.5px;line-height:1.8}
 
-.tl{background:#fff;border-left:1px solid #ebebef;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.tl-head{padding:16px 14px 12px;border-bottom:1px solid #f2f2f5}
-.tl-h{font-size:13px;font-weight:650;display:flex;align-items:center;gap:6px}
-.tl-h .dot{width:6px;height:6px;border-radius:50%;background:#ff2442}
+.tl-head{padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+.tl-h{font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:6px}
+.tl-h .dot{width:6px;height:6px;border-radius:50%;background:var(--xhs)}
 .tl-link{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#8a8a96;
- text-decoration:none;border:1px solid #ececf1;border-radius:7px;padding:4px 9px;background:#fafafb}
-.tl-link:hover{color:#e01a37;border-color:#ffd0d7;background:#fff7f8}
-.tl-topline{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px}
-.tl-updated{font-size:10.5px;color:#b0b0b8;white-space:nowrap}
+ text-decoration:none;border:1px solid var(--line);border-radius:7px;padding:4px 9px;background:var(--card2)}
+.tl-link:hover{color:var(--xhs-d);border-color:#ffd0d7;background:#fff7f8}
+.tl-topline{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:8px}
+.tl-updated{font-size:10px;color:#b0b0b8;white-space:nowrap}
 .tl-tip{font-size:10.5px;color:#b0b0b8;margin-top:5px;line-height:1.5}
-.tl-body{padding:12px 12px 16px;overflow-y:auto;flex:1 1 50%;min-height:0;overscroll-behavior:contain}
-.charts{flex:1 1 50%;min-height:230px;border-top:1px solid #f0f0f4;padding:13px 14px 16px;
- display:flex;flex-direction:column;background:#fff;overflow:hidden;position:relative}
+.tl-body{padding:10px 10px 14px;overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain}
+.charts{display:flex;flex-direction:column;overflow:hidden;position:relative;background:radial-gradient(140% 100% at 50% 120%,rgba(255,36,66,.07),transparent 65%),linear-gradient(180deg,#FFFFFF,#FDFDFE)}
 .ch-tip{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .12s;
  will-change:transform;background:#fff;border:1px solid #ececf1;border-radius:9px;padding:8px 11px;
  box-shadow:0 6px 20px rgba(0,0,0,.1);z-index:5;white-space:nowrap}
@@ -510,8 +605,9 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .commit.on::before{background:#ff2442;box-shadow:0 0 0 3px #ffe6ea}
 .commit::after{content:"";position:absolute;left:4.5px;top:16px;bottom:-6px;width:1px;background:#f2f2f5}
 .commit:last-child::after{display:none}
-.ccard{border:1px solid #eeeef2;border-radius:9px;padding:9px 10px;cursor:grab;background:#fff;transition:.12s}
-.ccard:hover{border-color:#e0e0e8}
+.ccard{border:1px solid var(--line);border-radius:12px;padding:11px 12px;cursor:grab;background:#fff;
+ transition:transform .14s ease,box-shadow .14s ease,border-color .14s ease}
+.ccard:hover{transform:translateY(-1px);border-color:#e3e3ea;box-shadow:0 4px 14px rgba(16,16,24,.07)}
 .ccard.in-left{border-color:#57606a;background:#f6f8fa}
 .ccard.in-right{border-color:#1f883d;background:#f2fdf5}
 .cmsg{font-size:12px;line-height:1.5;margin-bottom:5px;color:#33333a}
@@ -545,7 +641,10 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .sheet button:active{background:#f0f0f4}
 .sheet .cancel{background:#fff;border-color:#e6e6ec;color:#8a8a96}
 @media (max-width:1024px){
-  .app{grid-template-columns:minmax(0,1fr)}
+  .app{display:block;padding:0;gap:0;height:100vh;height:100dvh}
+  .main{height:100%;border-radius:0;border:0}
+  .charts{position:fixed;left:0;right:0;bottom:0;height:168px;z-index:60;border-radius:0;border:0;border-top:1px solid var(--line);padding:8px 10px 10px;background:#fff}
+  .tools{display:none}
   .side,.tl{position:fixed;top:0;bottom:0;width:min(84vw,320px);z-index:70;
    transition:transform .22s ease;background:#fff}
   .side{left:0;border-right:1px solid #ebebef;transform:translateX(-102%)}
@@ -599,7 +698,7 @@ const day = (s) => (s || "").slice(0, 10) || "—";
 const src = (k) => D.pool[k] || "";
 
 const state = { blogger: "", noteIdx: 0, sort: "update",
-                L: null, R: null, imgPage: 0 };
+                L: null, R: null, imgPage: 0, listAnim: false, chartAnim: false };
 
 const visibleNotes = () => {
   const list = D.notes.filter(n => n.blogger === state.blogger);
@@ -707,13 +806,98 @@ function diffSummary(base, cur) {
 }
 
 /* ---------- sidebar ---------- */
+// 博主滚轮：滚动切换，停留 650ms 自动确认；上下相邻博主模糊显示
+const WHEEL_ITEM = 56;
+let wheelApi = null;
 function renderBloggerSelect() {
-  const sel = $("#bsel");
-  if (!sel) return;
-  sel.innerHTML = D.bloggers.map(b =>
-    '<option value="' + esc(b.name) + '">' + esc(b.name) + "</option>").join("");
-  sel.value = state.blogger;
-  sel.onchange = () => pickBlogger(sel.value);
+  const box = $("#wheel");
+  if (!box) return;
+  const names = D.bloggers.map(b => b.name);
+  const avs = D.bloggers.map(b => (b.avatar ? src(b.avatar) : ""));
+  let idx = Math.max(0, names.indexOf(state.blogger));
+
+  box.innerHTML = '<div class="wheel-track" id="wtrack">' +
+    names.map((nm, i) =>
+      '<div class="wheel-item" data-i="' + i + '">' +
+      (avs[i] ? '<img class="wav" src="' + avs[i] + '" alt="">' : '<span class="wav"></span>') +
+      '<span class="wnm">' + esc(nm) + "</span></div>").join("") +
+    "</div>";
+  const track = $("#wtrack");
+
+  const paint = (off) => {
+    track.style.transform = "translate3d(0," + (WHEEL_ITEM - idx * WHEEL_ITEM + (off || 0)) + "px,0)";
+    [...track.children].forEach((el, i) => {
+      const d = Math.abs(i - idx);
+      el.className = "wheel-item " + (i === idx ? "cur" : d === 1 ? "near" : "far");
+    });
+  };
+
+  let dwell = 0, snap = 0, accum = 0;
+  const commit = () => {
+    const nm = names[idx];
+    if (nm !== state.blogger) pickBlogger(nm);
+  };
+  const settle = (delta) => {
+    const next = Math.max(0, Math.min(names.length - 1, idx + delta));
+    idx = next;
+    track.style.transition = "transform .34s cubic-bezier(.22,.61,.36,1)";
+    paint(0);
+    clearTimeout(dwell);
+    dwell = setTimeout(commit, 650);
+  };
+
+  box.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    accum += e.deltaY;
+    if (Math.abs(accum) > 55) {
+      settle(accum > 0 ? 1 : -1);
+      accum = 0;
+      return;
+    }
+    track.style.transition = "none";
+    paint(-accum * 0.35);
+    clearTimeout(snap);
+    snap = setTimeout(() => {
+      accum = 0;
+      track.style.transition = "transform .28s cubic-bezier(.22,.61,.36,1)";
+      paint(0);
+    }, 110);
+  }, { passive: false });
+
+  // 触摸/鼠标拖动
+  let dragY = null, dragOff = 0;
+  const down = (y) => { dragY = y; dragOff = 0; track.style.transition = "none"; };
+  const move = (y) => {
+    if (dragY === null) return;
+    dragOff = y - dragY;
+    paint(dragOff);
+  };
+  const up = () => {
+    if (dragY === null) return;
+    const steps = Math.round(-dragOff / WHEEL_ITEM);
+    dragY = null;
+    if (steps) settle(steps); else paint(0);
+  };
+  box.addEventListener("pointerdown", (e) => { down(e.clientY); box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", (e) => { if (dragY !== null) move(e.clientY); });
+  box.addEventListener("pointerup", up);
+  box.addEventListener("pointercancel", () => { dragY = null; paint(0); });
+
+  box.addEventListener("click", (e) => {
+    const el = e.target.closest(".wheel-item");
+    if (!el) return;
+    const i = Number(el.dataset.i);
+    if (i === idx) return;
+    settle(i - idx);
+  });
+  box.tabIndex = 0;
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); settle(1); }
+    if (e.key === "ArrowUp") { e.preventDefault(); settle(-1); }
+  });
+
+  paint(0);
+  wheelApi = { paint, idx: () => idx };
 }
 const POS_KEY = "xhs_pos_v1";
 function savePos() {
@@ -736,22 +920,22 @@ function restorePos() {
 function pickBlogger(name) {
   if (!D.bloggers.some(b => b.name === name)) return;
   state.blogger = name;
-  const sel = $("#bsel");
-  if (sel) sel.value = name;
   state.noteIdx = 0;
+  state.listAnim = true;          // 换博主后，笔记卡依次滑入
+  state.chartAnim = true;         // 曲线重新画一遍
   resetCommits(currentNote());
   renderAll();
   savePos();
 }
 function renderBCard() {
+  const el = $("#bcard");
+  if (!el) return;                 // 博主信息已合并进滚轮卡片，这里不再渲染
   const n = currentNote();
   const b = n ? bloggerOf(n) : (D.bloggers[0] || {});
-  const el = $("#bcard");
   if (!b.name) { el.innerHTML = ""; return; }
   el.innerHTML = `${b.avatar ? `<img class="bav" src="${src(b.avatar)}" alt="">` : '<div class="bav"></div>'}
     <div class="binfo"><div class="bname">${esc(b.name)}</div>
-    <div class="bid">小红书号 ${esc(b.redId || "—")}</div>
-    <div class="bstats"><span>粉丝 <b>${fmt(b.fans)}</b></span><span>获赞 <b>${fmt(b.likes)}</b></span></div></div>`;
+    <div class="bid">小红书号 ${esc(b.redId || "—")}${b.fans ? " · 粉丝 " + fmt(b.fans) : ""}</div></div>`;
   el.title = "打开小红书主页";
   el.onclick = () => window.open(profileUrl(b), "_blank", "noopener");
 }
@@ -778,23 +962,44 @@ function unseenBadge(n) {
   if (cur && cur !== rec.u) return '<span class="mark bang">!</span>';
   return "";
 }
+// 未读状态：edit=有更新未看，new=第一次出现，空=无
+function unseenState(n) {
+  const rec = seen.notes[n.blogger + "/" + n.folder];
+  if (!rec) return "new";
+  const cur = changeKey(n);
+  if (cur && cur !== rec.u) return "edit";
+  return "";
+}
 
 function renderList() {
   const list = visibleNotes();
   if (!list.length) { $("#nlist").innerHTML = '<div class="tl-empty">没有笔记</div>'; return; }
   if (state.noteIdx >= list.length) state.noteIdx = 0;
-  $("#nlist").innerHTML = list.map((n, i) => `
-    <div class="note-item ${i === state.noteIdx ? "active" : ""}" data-i="${i}" data-anchor="note-item" data-nid="${esc(n.noteId || "")}">
-      <div class="ni-times">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
-      <div class="ni-title">${n.pinned ? '<span class="pin">置顶</span>' : ""}${unseenBadge(n)}${esc(n.title)}</div>
-      <div class="ni-meta"><span class="h">♥ ${fmt(n.likes)}</span><span>💬 ${fmt(n.commentCount)}</span></div>
-    </div>`).join("");
-  document.querySelectorAll(".note-item").forEach(el => el.onclick = () => {
+  const animate = state.listAnim === true;
+  state.listAnim = false;
+  $("#nlist").innerHTML = list.map((n, i) => {
+    const st = unseenState(n);
+    const thumbSrc = n.thumb ? n.thumb : (n.images && n.images[0] ? src(n.images[0]) : "");
+    const thumb = thumbSrc ? `<img src="${thumbSrc}" alt="" loading="lazy" decoding="async">` : "无图";
+    return `<div class="ncard ${i === state.noteIdx ? "active" : ""} ${st ? "unseen" : ""} ${animate ? "in" : ""}"
+      data-i="${i}" data-anchor="note-item" data-nid="${esc(n.noteId || "")}"
+      style="--d:${animate ? Math.min(i * 26, 420) : 0}ms">
+      <span class="nbar"></span>
+      <div class="nthumb">${thumb}</div>
+      <div class="nbody">
+        <div class="ntitle">${n.pinned ? '<span class="pin">置顶</span>' : ""}${esc(n.title)}</div>
+        <div class="ntimes">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
+      </div>
+      <span class="ndot ${st}"></span>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".ncard").forEach(el => el.onclick = () => {
     state.noteIdx = Number(el.dataset.i);
+    state.chartAnim = true;
     markSeen(currentNote());
     resetCommits(currentNote());
     if (isMobile()) closeDrawers();
-    renderList(); renderCompare(); renderTimeline();
+    renderList(); renderCompare(); renderTimeline(); renderCharts();
     savePos();
   });
   document.querySelectorAll(".sortbar button").forEach(b => b.classList.toggle("on", b.dataset.s === state.sort));
@@ -841,11 +1046,17 @@ function paneHTML(side, hash, n) {
         : `<span class="diffchip">无变化</span>`)
     : "";
   const stamp = s ? (s.crawlTime || "") : "";
+  const L2 = snapOf(state.L, n), R2 = snapOf(state.R, n);
+  const chgList = (L2 && R2) ? [
+    (L2.title || "") !== (R2.title || "") ? "标题" : "",
+    (L2.content || "") !== (R2.content || "") ? "正文" : "",
+    JSON.stringify(L2.tags || []) !== JSON.stringify(R2.tags || []) ? "标签" : "",
+    JSON.stringify(L2.images || []) !== JSON.stringify(R2.images || []) ? "图片" : ""
+  ].filter(Boolean) : [];
+  const chgHtml = chgList.length ? `<span class="chg">${chgList.join(" · ")}</span>` : "";
   const slot = `<div class="slot ${side}">
-      <span class="side-lbl">${lbl}</span>
-      ${hash ? `<span class="when">${stamp ? "抓取 " + esc(stamp.slice(0, 16)) : ""}</span>`
-             : '<span class="when">未选择对比笔记</span>'}
-      <span class="slot-tools">${badge}${hash ? `<button class="slot-x" data-side="${side}" title="移除">×</button>` : ""}</span>
+      <span class="when">${hash ? (stamp ? esc(stamp.slice(0, 16)) : "") : "未选择对比笔记"}</span>
+      <span class="slot-tools">${hash ? `<button class="slot-x" data-side="${side}" title="移除">×</button>` : ""}</span>
     </div>`;
   if (!hash) {
     const msg = side === "left" ? "没有更早的提交" : "未选择对比笔记，可从右侧拖入";
@@ -909,9 +1120,9 @@ function paneHTML(side, hash, n) {
   }
 
   return slot + `
-    <div class="pmedia ${imgChanged ? "changed" : ""}">
+    <div class="pmedia ${imgChanged ? ("changed-" + side) : ""}">
       ${track}
-      ${imgChanged ? '<div class="imgbadge">图片有更新</div>' : ""}
+      
       ${nav}
     </div>
     <div class="pinfo">
@@ -955,6 +1166,30 @@ function cmBlock(c, removed, other, side, baseline) {
     </div>`;
 }
 
+
+function paintGlow() {
+  document.querySelectorAll(".pmedia").forEach((media) => {
+    const low = media.classList.contains("changed-left");
+    const high = media.classList.contains("changed-right");
+
+    // 透明外框：包住整个图片区域，比它大 9px
+    let host = media.parentElement;
+    if (!host || !host.classList.contains("pghost")) {
+      const wrap = document.createElement("div");
+      wrap.className = "pghost";
+      media.parentNode.insertBefore(wrap, media);
+      wrap.appendChild(media);
+      host = wrap;
+    }
+    host.querySelectorAll(".glow-ring").forEach((e) => e.remove());
+    if (!high) return;          // 只在对比图上有线
+    const ring = document.createElement("div");
+    ring.className = "glow-ring g-high";
+    host.appendChild(ring);
+  });
+}
+window.addEventListener("resize", paintGlow);
+
 function renderCompare() {
   const n = currentNote();
   if (!n) { $("#cmp").innerHTML = ""; return; }
@@ -990,7 +1225,7 @@ function renderCompare() {
     attachImageDrag();
     attachSideDrag();
   }
-  syncScroll();
+  syncScroll();  paintGlow();  setTimeout(paintGlow, 400);
 }
 
 /* ---------- 跟手拖动 ---------- */
@@ -1292,9 +1527,11 @@ function ymdDate(s) {
 function renderCharts() {
   const box = $("#charts");
   if (!box) return;
+  const doAnim = state.chartAnim === true;
+  state.chartAnim = false;
   const n = currentNote();
   const raw = ((n && n.history) || []).filter(h => h && h.t);
-  const head = '<div class="ch-t">数据趋势</div>';
+  const head = "";
   if (!raw.length) {
     box.innerHTML = head + '<div class="ch-empty">数据点不足，等待后续抓取</div>';
     return;
@@ -1382,6 +1619,28 @@ function renderCharts() {
       (pts.length === 1 ? '<circle cx="' + pts[0].x.toFixed(2) + '" cy="' + pts[0].y.toFixed(2) +
                           '" r="2.6" fill="#e01a37"/>' : "") +
       '<circle class="hdot" cx="0" cy="0" r="3.2" fill="#e01a37" opacity="0"/>';
+
+    // 换博主/换笔记时，曲线从左到右画出来
+    if (doAnim) {
+      [...svg.querySelectorAll("path")].forEach((pa, pi) => {
+        const dashed = pa.getAttribute("stroke-dasharray") === "4 3";
+        const delay = (pi * 0.012).toFixed(3) + "s";
+        if (dashed) {
+          pa.style.opacity = "0";
+          pa.style.transition = "opacity .35s ease " + delay;
+          requestAnimationFrame(() => { pa.style.opacity = ".55"; });
+          return;
+        }
+        let len = 0;
+        try { len = pa.getTotalLength(); } catch (e) { len = 0; }
+        if (!len) return;
+        pa.style.strokeDasharray = len + " " + len;
+        pa.style.strokeDashoffset = String(len);
+        pa.getBoundingClientRect();          // 强制回流，保证下面的过渡生效
+        pa.style.transition = "stroke-dashoffset .78s cubic-bezier(.22,.61,.36,1) " + delay;
+        pa.style.strokeDashoffset = "0";
+      });
+    }
 
     const band = svg.querySelector(".hband");
     const hdot = svg.querySelector(".hdot");
@@ -1544,8 +1803,11 @@ const UX = (() => {
   }, true);
 
   // 切换博主 / 笔记
-  document.addEventListener("change", (e) => {
-    if (e.target && e.target.id === "bsel") add({ t: "select", a: "blogger-select", v: e.target.value });
+  // 切换博主（滚轮在 pickBlogger 里记录，这里监听 wheel 容器的点击确认）
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("#wheel")) {
+      add({ t: "select", a: "blogger-select", v: state.blogger });
+    }
   }, true);
 
   // 页面可见性与离开
@@ -1678,7 +1940,7 @@ resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
 renderAll();
 
-$("#tlupdated").textContent = D.builtAt ? "抓取于 " + D.builtAt : "";
+$("#tlupdated").textContent = D.builtAt ? D.builtAt.slice(5, 16) : "";
 document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
   state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
 });
@@ -1701,27 +1963,26 @@ HTML = """<!DOCTYPE html>
   <aside class="side">
     <div class="side-top">
       <div class="bsearch">
-        <select id="bsel" class="bselect" data-anchor="blogger-select"></select>
-      </div>
-      <div class="bcard" id="bcard"></div>
-      <div class="sortbar">
-        <button data-s="update" data-anchor="sort-update">按抓取时间</button>
-        <button data-s="publish" data-anchor="sort-publish">按发布时间</button>
+        <div class="wheel" id="wheel" data-anchor="blogger-select"></div>
       </div>
     </div>
-    <div class="note-list" id="nlist"></div>
+    <div class="notes-card">
+      <div class="note-list" id="nlist"></div>
+    </div>
   </aside>
   <main class="main"><div class="cmp" id="cmp"></div></main>
   <aside class="tl">
-    <div class="tl-head">
-      <div class="tl-topline">
-        <span class="tl-updated" id="tlupdated"></span>
-      </div>
-      <div class="tl-h"><span class="dot"></span>抓取记录</div>
-    </div>
     <div class="tl-body" id="tlbody"></div>
-    <div class="charts" id="charts" data-anchor="chart-panel"></div>
   </aside>
+  <aside class="tools">
+    <div class="tool-time" id="tlupdated"></div>
+    <a class="tool-ico" href="/jobs.html" target="_blank" rel="noopener" title="任务监控" data-anchor="tool-jobs"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2.5"/><path d="M2 6.5h12M5.6 1.6v2.6M10.4 1.6v2.6"/></svg></a>
+    <button class="tool-ico" type="button" title="刷新"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.6v3.2h-3.2"/></svg></button>
+    <button class="tool-ico" type="button" title="设置"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h10M3 8h10M3 11h10"/><circle cx="6" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1.4" fill="currentColor" stroke="none"/><circle cx="5" cy="11" r="1.4" fill="currentColor" stroke="none"/></svg></button>
+    <button class="tool-ico" type="button" title="视图"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.6" height="4.6" rx="1.2"/><rect x="8.9" y="2.5" width="4.6" height="4.6" rx="1.2"/><rect x="2.5" y="8.9" width="4.6" height="4.6" rx="1.2"/><rect x="8.9" y="8.9" width="4.6" height="4.6" rx="1.2"/></svg></button>
+    <button class="tool-ico" type="button" title="说明"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v4M8 4.9v.9"/></svg></button>
+  </aside>
+  <div class="charts" id="charts" data-anchor="chart-panel"></div>
 </div>
 <div class="mbar">
   <button id="m-notes"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>笔记</button>
@@ -1746,6 +2007,17 @@ HTML = """<!DOCTYPE html>
 
 
 def main():
+    for _n in payload.get("notes", []):
+        try:
+            _key = (_n.get("images") or [""])[0]
+            _path = POOL.get(_key) or (_key if str(_key).startswith("images/") else "")
+            if _path.startswith("images/"):
+                _td = ensure_thumb(_path[7:])
+                if _td:
+                    _n["thumb"] = _td
+        except Exception:
+            pass
+
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     doc = (HTML.replace("__CSS__", CSS)
                .replace("__DATA__", json.dumps(payload, ensure_ascii=False))
