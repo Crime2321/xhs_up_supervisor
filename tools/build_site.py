@@ -685,7 +685,7 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
   .cmp .pane:first-child{background:#fff;box-shadow:none;border:0}
   .cmp .pane:last-child{background:#fff;box-shadow:none;border:0}
   .tools{display:none}
-  .tl .charts{position:relative;left:auto;right:auto;bottom:auto;height:240px;border:0;border-top:1px solid #f0f0f4;border-radius:0;background:#fff;padding:10px 12px 12px;flex:none}
+  .tl .charts{position:relative;left:auto;right:auto;bottom:auto;flex:0 0 50%;height:auto;min-height:0;border:0;border-top:1px solid #f0f0f4;border-radius:0;background:#fff;padding:12px 12px 14px}
   .ncard{box-shadow:none;border:0;border-bottom:1px solid #f0f0f4;border-radius:0;background:#fff}
   .ncard.active{background:#fff0f2;border-color:transparent}
   .nbadge{top:10px}
