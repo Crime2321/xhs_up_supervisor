@@ -384,23 +384,16 @@ CSS = r"""
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
  background:#f2f2f5;color:#1d1d1f;font-size:14px;-webkit-font-smoothing:antialiased}
-.app{display:grid;height:100vh;height:100dvh;overflow:hidden;padding:12px;gap:12px;background:linear-gradient(160deg,#FDFCFD 0%,#FFFFFF 38%,#FFF7F9 100%);
- grid-template-columns:300px minmax(0,1fr) minmax(0,1fr) 270px 76px;
- grid-template-rows:minmax(0,0.85fr) minmax(0,1.15fr);
- grid-template-areas:"left cmp cmp tl tools" "left cmp cmp charts charts";
- --xhs:#ff2442;--xhs-d:#e01a37;--pink:#fff1f3;--pink2:#ffe3e8;
- --ink1:#16161d;--ink2:#55555f;--ink3:#9a9aa6;--line:rgba(16,16,24,.07);--card2:#fafafb}
-.card,.side .side-top,.notes-card,.tl,.tools,.charts{background:linear-gradient(180deg,#FFFFFF 0%,#FDFDFE 100%);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(16,16,24,.04),0 10px 28px rgba(16,16,24,.045)}
+.app{display:grid;height:100vh;height:100dvh;overflow:hidden;padding:26px;gap:16px;grid-template-columns:300px minmax(0,1fr) minmax(0,1fr) 270px 76px;grid-template-rows:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"left cmp cmp tl tools" "left cmp cmp charts charts";background:linear-gradient(160deg,#FBEDF1 0%,#FFF5F8 42%,#FDE7ED 100%)}
+.card,.side .side-top,.notes-card,.tl,.tools{background:#fff;border:1px solid rgba(16,16,24,.06);border-radius:16px;box-shadow:0 1px 2px rgba(16,16,24,.08),0 4px 8px rgba(16,16,24,.07),0 14px 24px rgba(16,16,24,.10),0 32px 56px rgba(16,16,24,.13),inset 0 1px 0 #fff}
 .side{grid-area:left;display:flex;flex-direction:column;gap:12px;min-height:0;border:0;box-shadow:none;background:transparent}
 .side .side-top{padding:14px;flex:none}
-.notes-card{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff;
- border:1px solid var(--line);border-radius:18px;overflow:hidden;
- box-shadow:0 1px 2px rgba(16,16,24,.04),0 10px 28px rgba(16,16,24,.045)}
+.notes-card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .notes-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);flex:none}
 .notes-head .nh-t{font-size:12px;font-weight:650;color:var(--ink1);margin-right:auto}
 .side .note-list{flex:1;min-height:0;padding:10px;overflow-y:auto;background:transparent;border:0;
  border-radius:0;box-shadow:none}
-.main{grid-area:cmp;display:flex;min-height:0;overflow:hidden;padding:0;background:transparent}
+.main{grid-area:cmp;display:flex;min-height:0;overflow:visible;padding:0;background:transparent;border:0;box-shadow:none;border-radius:0}
 .tl{grid-area:tl;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .tools{grid-area:tools;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;padding:14px 0 18px;min-height:0}
 .tool-time{font-size:10px;color:var(--ink3);text-align:center;line-height:1.35;font-variant-numeric:tabular-nums;padding:2px 0 2px;flex:none}
@@ -410,7 +403,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 
 
 
-.charts{grid-area:charts;min-height:0;border-top:0;padding:12px 13px 12px}
+.charts{grid-area:charts;display:flex;flex-direction:column;overflow:hidden;position:relative;min-height:0;padding:14px 18px 12px;background:rgba(255,255,255,.34);border:1px solid rgba(255,255,255,.55);border-radius:16px;box-shadow:none}
 .scroll{overflow-y:auto;height:100%}
 .scroll::-webkit-scrollbar{width:7px}
 .scroll::-webkit-scrollbar-thumb{background:#d8d8de;border-radius:7px}
@@ -445,7 +438,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .bselect{width:100%;padding:7px 8px;border:1px solid #e6e6ec;border-radius:9px;
  font-size:12.5px;font-family:inherit;color:#26262e;background:#fafafb;outline:none;cursor:pointer}
 .bselect:focus{border-color:#ffd0d7;background-color:#fff;box-shadow:0 0 0 3px rgba(224,26,55,.08)}
-.bcard{display:flex;gap:10px;align-items:center;padding:8px;border-radius:11px;cursor:pointer;margin-bottom:11px}
+.bcard{display:flex;gap:10px;align-items:center;padding:8px 4px 0;border-radius:11px;cursor:pointer;margin:10px 0 2px}
 .bcard:hover{background:#faf8f9}
 .bav{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:linear-gradient(135deg,#ff8a9b,#ff2442)}
 .binfo{min-width:0;flex:1}
@@ -478,9 +471,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ncard.active .ntitle{color:var(--ink1);font-weight:600}
 .ntimes{font-size:10px;color:#b6b6c0;margin-top:4px;font-variant-numeric:tabular-nums}
-.ndot{position:absolute;right:9px;top:9px;width:6px;height:6px;border-radius:50%;background:#dcdce4}
-.ndot.edit{background:var(--xhs);box-shadow:0 0 0 3px rgba(255,36,66,.13)}
-.ndot.new{background:#2f6fed;box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.nbadge{position:absolute;right:8px;top:8px;font-size:9.5px;font-weight:700;letter-spacing:.2px;padding:1.5px 6px;border-radius:5px;line-height:1.3}
+.nbadge.new{background:#E8F0FE;color:#1A73E8}
+.nbadge.upd{background:#FFF4E0;color:#B26A00}
+.ncard.has-badge .nbody{padding-right:42px}
 .ncard.in{animation:ncard-in .34s cubic-bezier(.22,.61,.36,1) both;animation-delay:var(--d,0ms)}
 @keyframes ncard-in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 .pin{font-size:9px;background:#ffe9ec;color:var(--xhs-d);border-radius:4px;padding:0 4px;margin-right:4px}
@@ -490,14 +484,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
  box-shadow:0 0 0 1px rgba(214,164,0,.45),0 2px 6px rgba(214,164,0,.35)}
 
 .main{background:transparent;padding:0}
-.cmp{display:grid;grid-template-columns:1fr 1fr;gap:0;height:100%;border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(16,16,24,.05)}
-.pane{display:flex;flex-direction:column;background:#fff;overflow-y:auto;min-width:0;
- scrollbar-width:none;-ms-overflow-style:none}
-.cmp .pane:first-child{border-radius:0;border:0;background:linear-gradient(90deg,#f7f7f9,#fdfdfe 45%,#fff);box-shadow:inset -16px 0 24px -20px rgba(16,16,24,.22)}
-.cmp .pane:last-child{border-radius:0;border:0;background:linear-gradient(90deg,#FFFFFF 0%,#FEFAFB 58%,#FDF5F7 100%)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;height:100%;border-radius:16px;overflow:visible;box-shadow:none}
+.pane{display:flex;flex-direction:column;background:transparent;overflow-y:auto;min-width:0;max-width:100%;border:0;scrollbar-width:none;-ms-overflow-style:none}
+.cmp .pane:first-child{border-radius:16px 0 0 16px;background-image:linear-gradient(270deg,rgba(255,36,66,.13) 0,rgba(255,36,66,.05) 34px,transparent 88px),linear-gradient(90deg,#FDF3F6 0%,#FFF9FB 45%,#FFFFFF 100%);border:1px solid rgba(255,255,255,.65);border-right:0;box-shadow:none}
+.cmp .pane:last-child{border-radius:0 16px 16px 0;background:#fff;border:1px solid rgba(255,255,255,.65);border-left:1px solid rgba(255,36,66,.10);box-shadow:none}
 .pane::-webkit-scrollbar{width:0;height:0;display:none}
 .pane.drag{outline:2px dashed #ff2442;outline-offset:-4px}
-.slot{position:relative;display:flex;align-items:center;justify-content:center;padding:11px 12px;border-bottom:1px solid var(--line);background:transparent;min-height:46px}
+.slot{position:relative;display:flex;align-items:center;justify-content:center;padding:10px 12px 12px;border-bottom:1px solid rgba(16,16,24,.07);background:transparent;min-height:44px}
 .slot .when{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
 
 
@@ -523,7 +516,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 @keyframes glowpulse{0%,100%{opacity:.95}50%{opacity:.35}}
 .pmedia.changed-left{--glow:#e01a37}
 .pmedia.changed-right{--glow:#16a34a}
- 50%{outline-color:color-mix(in srgb,var(--glow) 35%,transparent);outline-offset:8px}}
+ 50%{outline-color:color-mix(in srgb,var(--glow) 35%,transparent);outline-offset:8px}
 @keyframes ring{from{--a:0deg}to{--a:360deg}}
 
 .mtrack{display:flex;width:100%;height:100%;transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
@@ -577,7 +570,7 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .tl-updated{font-size:10px;color:#b0b0b8;white-space:nowrap}
 .tl-tip{font-size:10.5px;color:#b0b0b8;margin-top:5px;line-height:1.5}
 .tl-body{padding:10px 10px 14px;overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain}
-.charts{display:flex;flex-direction:column;overflow:hidden;position:relative;background:radial-gradient(140% 100% at 50% 120%,rgba(255,36,66,.07),transparent 65%),linear-gradient(180deg,#FFFFFF,#FDFDFE)}
+
 .ch-tip{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .12s;
  will-change:transform;background:#fff;border:1px solid #ececf1;border-radius:9px;padding:8px 11px;
  box-shadow:0 6px 20px rgba(0,0,0,.1);z-index:5;white-space:nowrap}
@@ -592,7 +585,7 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .ch-row{flex:1 1 0;display:flex;align-items:center;gap:8px;min-height:0;margin-bottom:10px;min-width:0}
 .ch-row:last-child{margin-bottom:0}
 .ch-lab{font-size:11px;color:#a8a8b4;flex:none;width:13px;text-align:center;
- position:sticky;left:0;background:#fff;z-index:2}
+ background:transparent}
 .ch-svg{flex:1 1 0;min-width:0;width:auto;height:100%;display:block;overflow:hidden}
 .ch-val{flex:none;font-size:10.5px;color:#8a8a96;min-width:34px;text-align:right;
  font-variant-numeric:tabular-nums}
@@ -641,10 +634,7 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .sheet button:active{background:#f0f0f4}
 .sheet .cancel{background:#fff;border-color:#e6e6ec;color:#8a8a96}
 @media (max-width:1024px){
-  .app{display:block;padding:0;gap:0;height:100vh;height:100dvh}
-  .main{height:100%;border-radius:0;border:0}
-  .charts{position:fixed;left:0;right:0;bottom:0;height:168px;z-index:60;border-radius:0;border:0;border-top:1px solid var(--line);padding:8px 10px 10px;background:#fff}
-  .tools{display:none}
+  .app{grid-template-columns:minmax(0,1fr)}
   .side,.tl{position:fixed;top:0;bottom:0;width:min(84vw,320px);z-index:70;
    transition:transform .22s ease;background:#fff}
   .side{left:0;border-right:1px solid #ebebef;transform:translateX(-102%)}
@@ -681,6 +671,24 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
   .pmedia{max-width:none}
   .pinfo{padding:14px 14px 30px}
 }
+/* MOBILE-RESTORE：覆盖我新增的桌面样式，让手机回到最初外观 */
+@media (max-width:1024px){
+  .app{display:block;padding:0;gap:0;background:#fff;height:100vh;height:100dvh}
+  .side,.tl{background:#fff;border-radius:0;box-shadow:none;border:0}
+  .notes-card{display:contents}
+  .notes-head{display:none}
+  .main{display:block;overflow:visible;padding:0 8px 8px;padding-top:92px;background:transparent;border:0;box-shadow:none;border-radius:0}
+  .cmp{display:flex;width:200%;gap:0;transform:translateX(-50%);transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
+  .cmp.show-left{transform:translateX(0)}
+  .cmp .pane{flex:0 0 50%;width:50%;min-width:0;border-radius:0;border:0;background:#fff;box-shadow:none}
+  .cmp .pane:first-child{background:#fff;box-shadow:none;border:0}
+  .cmp .pane:last-child{background:#fff;box-shadow:none;border:0}
+  .tools{display:none}
+  .ncard{box-shadow:none;border:0;border-bottom:1px solid #f0f0f4;border-radius:0;background:#fff}
+  .ncard.active{background:#fff0f2;border-color:transparent}
+  .nbadge{top:10px}
+}
+
 """
 
 JS = r"""
@@ -807,97 +815,13 @@ function diffSummary(base, cur) {
 
 /* ---------- sidebar ---------- */
 // 博主滚轮：滚动切换，停留 650ms 自动确认；上下相邻博主模糊显示
-const WHEEL_ITEM = 56;
-let wheelApi = null;
 function renderBloggerSelect() {
-  const box = $("#wheel");
-  if (!box) return;
-  const names = D.bloggers.map(b => b.name);
-  const avs = D.bloggers.map(b => (b.avatar ? src(b.avatar) : ""));
-  let idx = Math.max(0, names.indexOf(state.blogger));
-
-  box.innerHTML = '<div class="wheel-track" id="wtrack">' +
-    names.map((nm, i) =>
-      '<div class="wheel-item" data-i="' + i + '">' +
-      (avs[i] ? '<img class="wav" src="' + avs[i] + '" alt="">' : '<span class="wav"></span>') +
-      '<span class="wnm">' + esc(nm) + "</span></div>").join("") +
-    "</div>";
-  const track = $("#wtrack");
-
-  const paint = (off) => {
-    track.style.transform = "translate3d(0," + (WHEEL_ITEM - idx * WHEEL_ITEM + (off || 0)) + "px,0)";
-    [...track.children].forEach((el, i) => {
-      const d = Math.abs(i - idx);
-      el.className = "wheel-item " + (i === idx ? "cur" : d === 1 ? "near" : "far");
-    });
-  };
-
-  let dwell = 0, snap = 0, accum = 0;
-  const commit = () => {
-    const nm = names[idx];
-    if (nm !== state.blogger) pickBlogger(nm);
-  };
-  const settle = (delta) => {
-    const next = Math.max(0, Math.min(names.length - 1, idx + delta));
-    idx = next;
-    track.style.transition = "transform .34s cubic-bezier(.22,.61,.36,1)";
-    paint(0);
-    clearTimeout(dwell);
-    dwell = setTimeout(commit, 650);
-  };
-
-  box.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    accum += e.deltaY;
-    if (Math.abs(accum) > 55) {
-      settle(accum > 0 ? 1 : -1);
-      accum = 0;
-      return;
-    }
-    track.style.transition = "none";
-    paint(-accum * 0.35);
-    clearTimeout(snap);
-    snap = setTimeout(() => {
-      accum = 0;
-      track.style.transition = "transform .28s cubic-bezier(.22,.61,.36,1)";
-      paint(0);
-    }, 110);
-  }, { passive: false });
-
-  // 触摸/鼠标拖动
-  let dragY = null, dragOff = 0;
-  const down = (y) => { dragY = y; dragOff = 0; track.style.transition = "none"; };
-  const move = (y) => {
-    if (dragY === null) return;
-    dragOff = y - dragY;
-    paint(dragOff);
-  };
-  const up = () => {
-    if (dragY === null) return;
-    const steps = Math.round(-dragOff / WHEEL_ITEM);
-    dragY = null;
-    if (steps) settle(steps); else paint(0);
-  };
-  box.addEventListener("pointerdown", (e) => { down(e.clientY); box.setPointerCapture(e.pointerId); });
-  box.addEventListener("pointermove", (e) => { if (dragY !== null) move(e.clientY); });
-  box.addEventListener("pointerup", up);
-  box.addEventListener("pointercancel", () => { dragY = null; paint(0); });
-
-  box.addEventListener("click", (e) => {
-    const el = e.target.closest(".wheel-item");
-    if (!el) return;
-    const i = Number(el.dataset.i);
-    if (i === idx) return;
-    settle(i - idx);
-  });
-  box.tabIndex = 0;
-  box.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); settle(1); }
-    if (e.key === "ArrowUp") { e.preventDefault(); settle(-1); }
-  });
-
-  paint(0);
-  wheelApi = { paint, idx: () => idx };
+  const sel = $("#bsel");
+  if (!sel) return;
+  sel.innerHTML = D.bloggers.map(b =>
+    '<option value="' + esc(b.name) + '">' + esc(b.name) + "</option>").join("");
+  sel.value = state.blogger;
+  sel.onchange = () => pickBlogger(sel.value);
 }
 const POS_KEY = "xhs_pos_v1";
 function savePos() {
@@ -920,6 +844,8 @@ function restorePos() {
 function pickBlogger(name) {
   if (!D.bloggers.some(b => b.name === name)) return;
   state.blogger = name;
+  const sel = $("#bsel");
+  if (sel) sel.value = name;
   state.noteIdx = 0;
   state.listAnim = true;          // 换博主后，笔记卡依次滑入
   state.chartAnim = true;         // 曲线重新画一遍
@@ -929,7 +855,7 @@ function pickBlogger(name) {
 }
 function renderBCard() {
   const el = $("#bcard");
-  if (!el) return;                 // 博主信息已合并进滚轮卡片，这里不再渲染
+  if (!el) return;
   const n = currentNote();
   const b = n ? bloggerOf(n) : (D.bloggers[0] || {});
   if (!b.name) { el.innerHTML = ""; return; }
@@ -981,7 +907,7 @@ function renderList() {
     const st = unseenState(n);
     const thumbSrc = n.thumb ? n.thumb : (n.images && n.images[0] ? src(n.images[0]) : "");
     const thumb = thumbSrc ? `<img src="${thumbSrc}" alt="" loading="lazy" decoding="async">` : "无图";
-    return `<div class="ncard ${i === state.noteIdx ? "active" : ""} ${st ? "unseen" : ""} ${animate ? "in" : ""}"
+    return `<div class="ncard ${i === state.noteIdx ? "active" : ""} ${st ? "unseen" : ""} ${st ? "has-badge" : ""} ${animate ? "in" : ""}"
       data-i="${i}" data-anchor="note-item" data-nid="${esc(n.noteId || "")}"
       style="--d:${animate ? Math.min(i * 26, 420) : 0}ms">
       <span class="nbar"></span>
@@ -990,7 +916,8 @@ function renderList() {
         <div class="ntitle">${n.pinned ? '<span class="pin">置顶</span>' : ""}${esc(n.title)}</div>
         <div class="ntimes">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
       </div>
-      <span class="ndot ${st}"></span>
+      ${st === "new" ? '<span class="nbadge new">New</span>' :
+        st === "edit" ? '<span class="nbadge upd">Update</span>' : ""}
     </div>`;
   }).join("");
   document.querySelectorAll(".ncard").forEach(el => el.onclick = () => {
@@ -1432,6 +1359,7 @@ function renderTimeline() {
       if (isMobile()) { ev.stopPropagation(); openSheet(el.dataset.h); }
     });
   });
+  renderStrip();
 }
 function chartPath(pts) {
   if (pts.length < 2) return "";
@@ -1823,7 +1751,7 @@ const UX = (() => {
   return { add, send };
 })();
 
-function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); }
+function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); mobileSync(); }
 
 /* ---------- 移动端交互 ---------- */
 /* ---------- 移动端交互 ---------- */
@@ -1835,6 +1763,7 @@ function closeDrawers() {
   document.querySelectorAll(".side,.tl").forEach(e => e.classList.remove("open"));
   $("#backdrop").classList.remove("show");
   document.body.classList.remove("drawer-open");
+  const mb = document.querySelector('.mbar'); if (mb) mb.classList.remove('open');
 }
 function openDrawer(sel) {
   closeDrawers();
@@ -1912,8 +1841,66 @@ function addSwipe(el, onLeft, onRight) {
     if (dx < 0) onLeft(); else onRight();
   }, { passive: true });
 }
-$("#m-notes").onclick = () => openDrawer(".side");
-$("#m-log").onclick = () => openDrawer(".tl");
+/* ---------- 移动端：汉堡菜单 / 时间条 / 三卡轮播 ---------- */
+function mobileCarousel() {
+  const cmp = document.querySelector(".cmp");
+  const charts = document.getElementById("charts");
+  const app = document.querySelector(".app");
+  if (!cmp || !charts || !app) return;
+  if (window.innerWidth <= 1024) {
+    if (charts.parentElement !== cmp) cmp.appendChild(charts);
+  } else if (charts.parentElement !== app) {
+    app.appendChild(charts);
+  }
+  blurEdges();
+}
+function blurEdges() {
+  const cmp = document.querySelector(".cmp");
+  if (!cmp) return;
+  const mid = cmp.scrollLeft + cmp.clientWidth / 2;
+  [...cmp.children].forEach((el) => {
+    const c = el.offsetLeft + el.offsetWidth / 2;
+    el.classList.toggle("blur", Math.abs(c - mid) > el.offsetWidth * 0.55);
+  });
+}
+function renderStrip() {
+  const box = document.getElementById("mstrip");
+  if (!box) return;
+  const n = currentNote();
+  const list = n ? noteCommits(n) : [];
+  box.innerHTML = list.map((c) => {
+    const t = commitTime(c, n);
+    const on = (c.hash === state.L || c.hash === state.R) ? " on" : "";
+    return '<span class="mchip' + on + '" data-h="' + esc(c.hash) + '">' +
+           '<span class="d">' + esc(t.slice(5, 10)) + "</span>" + esc(t.slice(11, 16)) + "</span>";
+  }).join("") || '<span class="mchip">无提交</span>';
+  box.querySelectorAll(".mchip[data-h]").forEach((el) => {
+    el.onclick = () => { if (isMobile()) openSheet(el.dataset.h); };
+  });
+}
+function mobileSync() {
+  if (!isMobile()) return;
+  mobileCarousel();
+  renderStrip();
+}
+const mbarEl = document.querySelector(".mbar");
+const menuBtn = document.getElementById("m-menu");
+if (menuBtn) {
+  menuBtn.onclick = (e) => {
+    e.stopPropagation();
+    const side = document.querySelector(".side");
+    const open = side && side.classList.contains("open");
+    if (open) { closeDrawers(); mbarEl.classList.remove("open"); }
+    else { openDrawer(".side"); mbarEl.classList.add("open"); }
+  };
+}
+const cmpEl = document.querySelector(".cmp");
+if (cmpEl) cmpEl.addEventListener("scroll", () => {
+  if (window._blurRaf) cancelAnimationFrame(window._blurRaf);
+  window._blurRaf = requestAnimationFrame(blurEdges);
+}, { passive: true });
+window.addEventListener("resize", () => { mobileCarousel(); });
+window.addEventListener("load", () => { mobileCarousel(); });
 $("#backdrop").onclick = () => { closeDrawers(); closeSheet(); };
 $("#sh-left").onclick = () => {
   if (pendingHash) { state.L = pendingHash; renderCompare(); renderTimeline(); }
@@ -1963,7 +1950,8 @@ HTML = """<!DOCTYPE html>
   <aside class="side">
     <div class="side-top">
       <div class="bsearch">
-        <div class="wheel" id="wheel" data-anchor="blogger-select"></div>
+        <select id="bsel" class="bselect" data-anchor="blogger-select"></select>
+        <div class="bcard" id="bcard"></div>
       </div>
     </div>
     <div class="notes-card">
@@ -1976,11 +1964,9 @@ HTML = """<!DOCTYPE html>
   </aside>
   <aside class="tools">
     <div class="tool-time" id="tlupdated"></div>
-    <a class="tool-ico" href="/jobs.html" target="_blank" rel="noopener" title="任务监控" data-anchor="tool-jobs"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2.5"/><path d="M2 6.5h12M5.6 1.6v2.6M10.4 1.6v2.6"/></svg></a>
-    <button class="tool-ico" type="button" title="刷新"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.6v3.2h-3.2"/></svg></button>
-    <button class="tool-ico" type="button" title="设置"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h10M3 8h10M3 11h10"/><circle cx="6" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1.4" fill="currentColor" stroke="none"/><circle cx="5" cy="11" r="1.4" fill="currentColor" stroke="none"/></svg></button>
-    <button class="tool-ico" type="button" title="视图"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="4.6" height="4.6" rx="1.2"/><rect x="8.9" y="2.5" width="4.6" height="4.6" rx="1.2"/><rect x="2.5" y="8.9" width="4.6" height="4.6" rx="1.2"/><rect x="8.9" y="8.9" width="4.6" height="4.6" rx="1.2"/></svg></button>
-    <button class="tool-ico" type="button" title="说明"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v4M8 4.9v.9"/></svg></button>
+    <a class="tool-ico" href="/jobs.html" target="_blank" rel="noopener" title="任务监控" data-anchor="tool-jobs">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2.5"/><path d="M2 6.5h12M5.6 1.6v2.6M10.4 1.6v2.6"/></svg>
+    </a>
   </aside>
   <div class="charts" id="charts" data-anchor="chart-panel"></div>
 </div>
