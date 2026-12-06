@@ -449,6 +449,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .side-top select{width:100%;padding:8px 10px;border:1px solid #e8e8ee;border-radius:9px;font-size:12.5px;
  background:#fafafb;color:#3a3a44;font-family:inherit;cursor:pointer;outline:none}
 .sortbar{display:flex;gap:6px;margin-top:9px}
+.notes-head .sortbar{margin-top:0;width:100%}
 .sortbar button{flex:1;border:1px solid #ececf1;background:#fff;border-radius:8px;padding:6px 0;
  font-size:11.5px;color:#7a7a86;cursor:pointer;font-family:inherit}
 .sortbar button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
@@ -676,7 +677,7 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
   .app{display:block;padding:0;gap:0;background:#fff;height:100vh;height:100dvh}
   .side,.tl{background:#fff;border-radius:0;box-shadow:none;border:0}
   .notes-card{display:contents}
-  .notes-head{display:none}
+  .notes-head{display:flex;padding:0 10px 10px;border:0}
   .main{display:block;overflow:visible;padding:0 8px 8px;padding-top:92px;background:transparent;border:0;box-shadow:none;border-radius:0}
   .cmp{display:flex;width:200%;gap:0;transform:translateX(-50%);transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
   .cmp.show-left{transform:translateX(0)}
@@ -1961,6 +1962,12 @@ HTML = """<!DOCTYPE html>
       </div>
     </div>
     <div class="notes-card">
+      <div class="notes-head">
+        <div class="sortbar">
+          <button data-s="update" data-anchor="sort-update">按抓取时间</button>
+          <button data-s="publish" data-anchor="sort-publish">按发布时间</button>
+        </div>
+      </div>
       <div class="note-list" id="nlist"></div>
     </div>
   </aside>
