@@ -1884,6 +1884,12 @@ function mobileSync() {
   renderStrip();
 }
 const mbarEl = document.querySelector(".mbar");
+// 原始移动端顶栏：笔记 / 变更 两个按钮
+const notesBtn = document.getElementById("m-notes");
+if (notesBtn) notesBtn.onclick = () => openDrawer(".side");
+const logBtn = document.getElementById("m-log");
+if (logBtn) logBtn.onclick = () => openDrawer(".tl");
+
 const menuBtn = document.getElementById("m-menu");
 if (menuBtn) {
   menuBtn.onclick = (e) => {
