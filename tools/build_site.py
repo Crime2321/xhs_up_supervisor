@@ -1848,9 +1848,11 @@ function mobileCarousel() {
   const cmp = document.querySelector(".cmp");
   const charts = document.getElementById("charts");
   const app = document.querySelector(".app");
+  const tl = document.querySelector(".tl");
   if (!cmp || !charts || !app) return;
   if (window.innerWidth <= 1024) {
-    if (charts.parentElement !== cmp) cmp.appendChild(charts);
+    // 手机端：数据图跟着"变更"抽屉走
+    if (tl && charts.parentElement !== tl) tl.appendChild(charts);
   } else if (charts.parentElement !== app) {
     app.appendChild(charts);
   }
@@ -1891,13 +1893,6 @@ const notesBtn = document.getElementById("m-notes");
 if (notesBtn) notesBtn.onclick = () => openDrawer(".side");
 const logBtn = document.getElementById("m-log");
 if (logBtn) logBtn.onclick = () => openDrawer(".tl");
-
-// 手机端：数据图移入"变更"抽屉，随抽屉一起显示
-if (isMobile()) {
-  const chartBox = document.getElementById("charts");
-  const tlPanel = document.querySelector(".tl");
-  if (chartBox && tlPanel) tlPanel.appendChild(chartBox);
-}
 
 const menuBtn = document.getElementById("m-menu");
 if (menuBtn) {
