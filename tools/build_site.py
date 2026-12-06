@@ -471,7 +471,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .ntitle{font-size:12.5px;line-height:1.45;color:var(--ink2);
  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ncard.active .ntitle{color:var(--ink1);font-weight:600}
-.ntimes{font-size:10px;color:#b6b6c0;margin-top:4px;font-variant-numeric:tabular-nums}
+.ntimes{display:flex;align-items:center;gap:8px;font-size:10px;color:#b6b6c0;margin-top:4px;font-variant-numeric:tabular-nums}
+.ntimes > span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nlike{margin-left:auto;color:#e01a37;font-weight:600;flex:none}
 .nbadge{position:absolute;right:8px;top:8px;font-size:9.5px;font-weight:700;letter-spacing:.2px;padding:1.5px 6px;border-radius:5px;line-height:1.3}
 .nbadge.new{background:#E8F0FE;color:#1A73E8}
 .nbadge.upd{background:#FFF4E0;color:#B26A00}
@@ -916,7 +918,7 @@ function renderList() {
       <div class="nthumb">${thumb}</div>
       <div class="nbody">
         <div class="ntitle">${n.pinned ? '<span class="pin">置顶</span>' : ""}${esc(n.title)}</div>
-        <div class="ntimes">发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</div>
+        <div class="ntimes"><span>发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</span><span class="nlike">♥ ${fmt(n.likes)}</span></div>
       </div>
       ${st === "new" ? '<span class="nbadge new">New</span>' :
         st === "edit" ? '<span class="nbadge upd">Update</span>' : ""}
