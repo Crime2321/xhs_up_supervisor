@@ -17,25 +17,25 @@
       },
       "interactInfo": {
         "liked": false,
-        "likedCount": "1595",
+        "likedCount": "1600",
         "sharedCount": "",
         "commentCount": "134",
-        "collectedCount": "766",
+        "collectedCount": "769",
         "collected": false
       },
       "imageList": [
         {
           "width": 3433,
           "height": 2575,
-          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612071457/23c8bbeef1fbcdd6194d5c2c3d7d83e3/notes_uhdr/1040g3qg328ae14ftmg005okaddsoca3me9l7as0!nd_dft_wgth_webp_3",
-          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612071457/4756e461e8549bcaad95a6f2cea715a0/notes_uhdr/1040g3qg328ae14ftmg005okaddsoca3me9l7as0!nd_prv_wgth_webp_3",
+          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612071658/29b6be34e6c4c24112d3cadd62f7c4d5/notes_uhdr/1040g3qg328ae14ftmg005okaddsoca3me9l7as0!nd_dft_wgth_webp_3",
+          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612071658/1c51c8bf58d28e6c30581330426cbd22/notes_uhdr/1040g3qg328ae14ftmg005okaddsoca3me9l7as0!nd_prv_wgth_webp_3",
           "livePhoto": true
         },
         {
           "width": 2897,
           "height": 3863,
-          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612071457/82d684d8f5bddb159227c6aea83a035e/notes_uhdr/1040g3qg328ae14ftmg0g5okaddsoca3m9t24h0o!nd_dft_wlteh_webp_3",
-          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612071457/36aa60c17f95b916fcf216842dde3cb8/notes_uhdr/1040g3qg328ae14ftmg0g5okaddsoca3m9t24h0o!nd_prv_wlteh_webp_3",
+          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612071658/f229daaf7926505532a14025c5aa894b/notes_uhdr/1040g3qg328ae14ftmg0g5okaddsoca3m9t24h0o!nd_dft_wlteh_webp_3",
+          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612071658/971019baccd730a6385ac865a88b99cb/notes_uhdr/1040g3qg328ae14ftmg0g5okaddsoca3m9t24h0o!nd_prv_wlteh_webp_3",
           "livePhoto": true
         }
       ]
@@ -67,7 +67,7 @@
           "id": "6b120e1d0000000035029f79",
           "noteId": "6b11253b000000000d031da7",
           "content": "从来没在costco见过的牌子",
-          "likeCount": "13",
+          "likeCount": "14",
           "createTime": 1796345374000,
           "ipLocation": "加拿大",
           "liked": false,
@@ -104,7 +104,7 @@
           "id": "6b1259a4000000003101e130",
           "noteId": "6b11253b000000000d031da7",
           "content": "每个人感受不一样 我吃了是疯长头发",
-          "likeCount": "6",
+          "likeCount": "7",
           "createTime": 1796364708000,
           "ipLocation": "美国",
           "liked": false,
@@ -135,6 +135,43 @@
               "showTags": [
                 "is_author"
               ]
+            }
+          ],
+          "showTags": []
+        },
+        {
+          "id": "6b133e5d000000003101052c",
+          "noteId": "6b11253b000000000d031da7",
+          "content": "博主推荐的是什么@点点",
+          "likeCount": "0",
+          "createTime": 1796423261000,
+          "ipLocation": "福建",
+          "liked": false,
+          "userInfo": {
+            "userId": "5a09bf3d4eacab6620b66929",
+            "nickname": "2 real",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "1",
+          "subComments": [
+            {
+              "id": "6b133e61000000003101ea77",
+              "noteId": "6b11253b000000000d031da7",
+              "content": "博主推荐的是 SportsResearch 的 D3+K2 维生素补剂 。\n图片里直接展示了这款产品的黑色瓶装和琥珀色软胶囊，瓶身标签写着\"PLANT-BASED D3 + K2\"，标注每粒含 125mcg 维生素 D3（5000 IU）和 100mcg 维生素 K2（MK-7 型），主打植物来源、素食友好。笔记话题标签也明确标注了\"SportsResearch焕能瓶维生素D3K2\"。\n博主说北美朋友推荐，每天坚持吃之后感觉精力变好、赶 ddl 思路清晰、皮肤也变透亮了。评论区反馈比较分化：有人说坚持吃一两周确实感觉有精神了，也有不少人说没什么明显体感，认为可能因人而异。另外评论区补充了几个实用信息—— 要饭后吃、搭配含油脂的食物吸收更好 ，有人建议早晨吃晚上可能太兴奋睡不着，日常用量是一颗。想确认是否缺乏的话，可以去医院查 25-羟维生素 D 的血液指标。",
+              "likeCount": "0",
+              "createTime": 1796423265000,
+              "ipLocation": "",
+              "liked": false,
+              "userInfo": {
+                "userId": "6183ecf0000000001000a284",
+                "nickname": "点点",
+                "nickName": "",
+                "avatar": ""
+              },
+              "subCommentCount": "",
+              "subComments": null,
+              "showTags": []
             }
           ],
           "showTags": []
@@ -177,6 +214,43 @@
           "showTags": []
         },
         {
+          "id": "6b141d1600000000320168a8",
+          "noteId": "6b11253b000000000d031da7",
+          "content": "@点点 这个适合给妈妈买吗",
+          "likeCount": "0",
+          "createTime": 1796480279000,
+          "ipLocation": "湖南",
+          "liked": false,
+          "userInfo": {
+            "userId": "69703edd0000000037030414",
+            "nickname": "我想睡觉",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "1",
+          "subComments": [
+            {
+              "id": "6b141d1b0000000031006477",
+              "noteId": "6b11253b000000000d031da7",
+              "content": "这款 SportsResearch D3+K2 维生素补剂， 成年人一般都可以吃，包括妈妈 ，但有几个点值得留意一下。\n剂量方面：每粒含 5000 IU 维生素 D3，这个量偏高。评论区有人也质疑过\"能不能每天吃\"。一般成年人日常补充建议 400~800 IU，5000 IU 更接近治疗剂量，适合确实缺乏的人短期补，不建议长期每天吃。如果妈妈想日常保健，可以选低剂量版本或者隔天吃一粒。\n服用注意事项：\n一定要 饭后吃、搭配含油脂的食物 （比如坚果、煎蛋），不然吸收不好\n建议 早上吃 ，晚上吃可能太兴奋影响睡眠\n每天一颗就够了\n适合谁：如果妈妈平时晒太阳少、室内活动多、容易疲劳或睡眠不好，补 D3 是有帮助的。评论区不少人反馈坚持吃一两周后精力有改善。但也有人说没什么体感，效果因人而异，主要取决于是否真的缺维生素 D。\n如果比较放心，可以先带妈妈查一下 25-羟维生素 D 的血液指标，确认缺乏程度再决定剂量，比盲目补更靠谱。",
+              "likeCount": "0",
+              "createTime": 1796480283000,
+              "ipLocation": "",
+              "liked": false,
+              "userInfo": {
+                "userId": "6183ecf0000000001000a284",
+                "nickname": "点点",
+                "nickName": "",
+                "avatar": ""
+              },
+              "subCommentCount": "",
+              "subComments": null,
+              "showTags": []
+            }
+          ],
+          "showTags": []
+        },
+        {
           "id": "6b11855d000000002d0187e3",
           "noteId": "6b11253b000000000d031da7",
           "content": "这个饭前还是饭后",
@@ -196,7 +270,7 @@
               "id": "6b120c48000000003502b0dc",
               "noteId": "6b11253b000000000d031da7",
               "content": "这个一定要早晨吃，晚上吃太兴奋睡不着",
-              "likeCount": "4",
+              "likeCount": "5",
               "createTime": 1796344904000,
               "ipLocation": "加拿大",
               "liked": false,
@@ -251,43 +325,6 @@
           "showTags": []
         },
         {
-          "id": "6b1170d6000000003101cd29",
-          "noteId": "6b11253b000000000d031da7",
-          "content": "这个真的有用吗，不是智商税？",
-          "likeCount": "1",
-          "createTime": 1796305111000,
-          "ipLocation": "江苏",
-          "liked": false,
-          "userInfo": {
-            "userId": "5d37039d00000000100293a6",
-            "nickname": "豆浆.",
-            "nickName": "",
-            "avatar": ""
-          },
-          "subCommentCount": "2",
-          "subComments": [
-            {
-              "id": "6b12151b000000003502a2b0",
-              "noteId": "6b11253b000000000d031da7",
-              "content": "没啥用感觉 可能因人而异",
-              "likeCount": "10",
-              "createTime": 1796347164000,
-              "ipLocation": "美国",
-              "liked": false,
-              "userInfo": {
-                "userId": "5864868a5e87e77a44f30d6b",
-                "nickname": "TakeItEZ",
-                "nickName": "",
-                "avatar": ""
-              },
-              "subCommentCount": "",
-              "subComments": null,
-              "showTags": []
-            }
-          ],
-          "showTags": []
-        },
-        {
           "id": "6b12a4f8000000002d018821",
           "noteId": "6b11253b000000000d031da7",
           "content": "每次回去 都要带好多这个品牌的 就是贵",
@@ -325,69 +362,32 @@
           "showTags": []
         },
         {
-          "id": "6b141d1600000000320168a8",
+          "id": "6b1170d6000000003101cd29",
           "noteId": "6b11253b000000000d031da7",
-          "content": "@点点 这个适合给妈妈买吗",
-          "likeCount": "0",
-          "createTime": 1796480279000,
-          "ipLocation": "湖南",
+          "content": "这个真的有用吗，不是智商税？",
+          "likeCount": "1",
+          "createTime": 1796305111000,
+          "ipLocation": "江苏",
           "liked": false,
           "userInfo": {
-            "userId": "69703edd0000000037030414",
-            "nickname": "我想睡觉",
-            "nickName": "",
-            "avatar": ""
-          },
-          "subCommentCount": "1",
-          "subComments": [
-            {
-              "id": "6b141d1b0000000031006477",
-              "noteId": "6b11253b000000000d031da7",
-              "content": "这款 SportsResearch D3+K2 维生素补剂， 成年人一般都可以吃，包括妈妈 ，但有几个点值得留意一下。\n剂量方面：每粒含 5000 IU 维生素 D3，这个量偏高。评论区有人也质疑过\"能不能每天吃\"。一般成年人日常补充建议 400~800 IU，5000 IU 更接近治疗剂量，适合确实缺乏的人短期补，不建议长期每天吃。如果妈妈想日常保健，可以选低剂量版本或者隔天吃一粒。\n服用注意事项：\n一定要 饭后吃、搭配含油脂的食物 （比如坚果、煎蛋），不然吸收不好\n建议 早上吃 ，晚上吃可能太兴奋影响睡眠\n每天一颗就够了\n适合谁：如果妈妈平时晒太阳少、室内活动多、容易疲劳或睡眠不好，补 D3 是有帮助的。评论区不少人反馈坚持吃一两周后精力有改善。但也有人说没什么体感，效果因人而异，主要取决于是否真的缺维生素 D。\n如果比较放心，可以先带妈妈查一下 25-羟维生素 D 的血液指标，确认缺乏程度再决定剂量，比盲目补更靠谱。",
-              "likeCount": "0",
-              "createTime": 1796480283000,
-              "ipLocation": "",
-              "liked": false,
-              "userInfo": {
-                "userId": "6183ecf0000000001000a284",
-                "nickname": "点点",
-                "nickName": "",
-                "avatar": ""
-              },
-              "subCommentCount": "",
-              "subComments": null,
-              "showTags": []
-            }
-          ],
-          "showTags": []
-        },
-        {
-          "id": "6b1173f5000000002f0354c7",
-          "noteId": "6b11253b000000000d031da7",
-          "content": "这个维生素是每天几颗哇？",
-          "likeCount": "0",
-          "createTime": 1796305909000,
-          "ipLocation": "四川",
-          "liked": false,
-          "userInfo": {
-            "userId": "5f9191ac00000000010022d9",
-            "nickname": "媛媛.(锦鲤版)",
+            "userId": "5d37039d00000000100293a6",
+            "nickname": "豆浆.",
             "nickName": "",
             "avatar": ""
           },
           "subCommentCount": "2",
           "subComments": [
             {
-              "id": "6b117c9300000000310197a8",
+              "id": "6b12151b000000003502a2b0",
               "noteId": "6b11253b000000000d031da7",
-              "content": "蹲蹲",
-              "likeCount": "1",
-              "createTime": 1796308116000,
-              "ipLocation": "新疆",
+              "content": "没啥用感觉 可能因人而异",
+              "likeCount": "11",
+              "createTime": 1796347164000,
+              "ipLocation": "美国",
               "liked": false,
               "userInfo": {
-                "userId": "63526f48000000001801c0d2",
-                "nickname": "小吐在努力中💪",
+                "userId": "5864868a5e87e77a44f30d6b",
+                "nickname": "TakeItEZ",
                 "nickName": "",
                 "avatar": ""
               },
@@ -399,7 +399,7 @@
           "showTags": []
         }
       ],
-      "cursor": "6b1173f5000000002f0354c7",
+      "cursor": "6b1170d6000000003101cd29",
       "hasMore": true
     }
   }
