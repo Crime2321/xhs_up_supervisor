@@ -384,7 +384,7 @@ CSS = r"""
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
  background:#f2f2f5;color:#1d1d1f;font-size:14px;-webkit-font-smoothing:antialiased}
-.app{display:grid;height:100vh;height:100dvh;overflow:hidden;padding:26px;gap:16px;grid-template-columns:300px minmax(0,1fr) minmax(0,1fr) 270px 76px;grid-template-rows:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"left cmp cmp tl tools" "left cmp cmp charts charts";background:linear-gradient(160deg,#FBEDF1 0%,#FFF5F8 42%,#FDE7ED 100%)}
+.app{position:relative;display:grid;height:100vh;height:100dvh;overflow:hidden;padding:26px;gap:16px;grid-template-columns:clamp(212px,17.4vw,250px) minmax(0,1fr) minmax(0,1fr) clamp(180px,15.15vw,218px) 64px;grid-template-rows:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"left cmp cmp tl tools" "left cmp cmp charts charts";background:linear-gradient(160deg,#FCF1F4 0%,#FFF8FA 42%,#FDEDF1 100%)}
 .card,.side .side-top,.notes-card,.tl,.tools{background:#fff;border:1px solid rgba(16,16,24,.06);border-radius:16px;box-shadow:0 1px 2px rgba(16,16,24,.08),0 4px 8px rgba(16,16,24,.07),0 14px 24px rgba(16,16,24,.10),0 32px 56px rgba(16,16,24,.13),inset 0 1px 0 #fff}
 .side{grid-area:left;display:flex;flex-direction:column;gap:12px;min-height:0;border:0;box-shadow:none;background:transparent}
 .side .side-top{padding:14px;flex:none}
@@ -396,14 +396,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .main{grid-area:cmp;display:flex;min-height:0;overflow:visible;padding:0;background:transparent;border:0;box-shadow:none;border-radius:0}
 .tl{grid-area:tl;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .tools{grid-area:tools;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;padding:14px 0 18px;min-height:0}
-.tool-time{font-size:10px;color:var(--ink3);text-align:center;line-height:1.35;font-variant-numeric:tabular-nums;padding:2px 0 2px;flex:none}
+.updated-at{position:absolute;top:5px;right:26px;color:#898590;font-size:10px;line-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tool-ico{width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;color:#9a9aa6;cursor:pointer;border-radius:11px;transition:color .16s,background .16s}
 .tool-ico svg{width:17px;height:17px}
 .tool-ico:hover{color:#e01a37;background:#fff1f3}
 
 
 
-.charts{grid-area:charts;display:flex;flex-direction:column;overflow:hidden;position:relative;min-height:0;padding:14px 18px 12px;background:rgba(255,255,255,.34);border:1px solid rgba(255,255,255,.55);border-radius:16px;box-shadow:none}
+.charts{grid-area:charts;display:flex;flex-direction:column;overflow:hidden;position:relative;min-height:0;padding:14px 18px 12px}
+.content-panel{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.62);border-radius:16px;box-shadow:none}
 .scroll{overflow-y:auto;height:100%}
 .scroll::-webkit-scrollbar{width:7px}
 .scroll::-webkit-scrollbar-thumb{background:#d8d8de;border-radius:7px}
@@ -443,7 +444,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
 .bav{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:linear-gradient(135deg,#ff8a9b,#ff2442)}
 .binfo{min-width:0;flex:1}
 .bname{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bid{font-size:10.5px;color:#a8a8b2;margin-top:2px}
+.bid,.ntimes{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 6px;color:#777480;line-height:1.4;font-variant-numeric:tabular-nums}
+.bid{font-size:10.5px;margin-top:4px}
+.bid .account-id{overflow-wrap:anywhere}
 .bstats{font-size:10.5px;color:#8a8a96;margin-top:3px;display:flex;gap:9px}
 .bstats b{color:#4a4a55;font-weight:600}
 .side-top select{width:100%;padding:8px 10px;border:1px solid #e8e8ee;border-radius:9px;font-size:12.5px;
@@ -459,25 +462,30 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
  cursor:pointer;margin-bottom:8px;background:#fff;border:1px solid var(--line);
  transition:transform .16s ease,box-shadow .16s ease,background .16s ease,border-color .16s ease}
 .ncard:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(16,16,24,.07);border-color:#e3e3ea}
-.ncard.active{background:var(--pink);border-color:#ffd7de}
+.ncard.active{background:#fff4f6;border-color:#f2dbe1}
+.ncard.active .nbar{background:#d99aa8}
 .ncard .nbar{position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;
  background:transparent;transition:background .2s}
 
 
-.nthumb{width:52px;height:52px;border-radius:10px;flex:none;overflow:hidden;background:#f1f1f5;
+.nthumb-col{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+.nthumb{width:100%;height:52px;border-radius:10px;flex:none;overflow:hidden;background:#f1f1f5;
  display:flex;align-items:center;justify-content:center;color:#c3c3cc;font-size:15px}
 .nthumb img{width:100%;height:100%;object-fit:cover;display:block}
 .nbody{min-width:0;flex:1}
 .ntitle{font-size:12.5px;line-height:1.45;color:var(--ink2);
  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ncard.active .ntitle{color:var(--ink1);font-weight:600}
-.ntimes{display:flex;align-items:center;gap:8px;font-size:10px;color:#b6b6c0;margin-top:4px;font-variant-numeric:tabular-nums}
-.ntimes > span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nlike{margin-left:auto;color:#e01a37;font-weight:600;flex:none}
-.nbadge{position:absolute;right:8px;top:8px;font-size:9.5px;font-weight:700;letter-spacing:.2px;padding:1.5px 6px;border-radius:5px;line-height:1.3}
-.nbadge.new{background:#E8F0FE;color:#1A73E8}
-.nbadge.upd{background:#FFF4E0;color:#B26A00}
-.ncard.has-badge .nbody{padding-right:42px}
+.ntimes{font-size:10px;margin-top:4px;grid-template-columns:max-content max-content minmax(0,1fr)}
+.ntimes > span:not(.nlike){grid-column:1}
+.ntimes time{grid-column:2;white-space:nowrap}
+.nlike{grid-column:3;grid-row:1;justify-self:end;color:#b54259;font-weight:600;white-space:nowrap}
+@media (min-width:1025px) and (max-width:1370px){
+  .nlike{grid-column:1 / -1;grid-row:auto}
+}
+.note-status{padding:1px 5px;border-radius:5px;font-size:9px;font-weight:600;line-height:1.4;white-space:nowrap}
+.note-status.new{background:#dceaff;color:#175ab6}
+.note-status.updated{background:#ffe5b6;color:#925000}
 .ncard.in{animation:ncard-in .34s cubic-bezier(.22,.61,.36,1) both;animation-delay:var(--d,0ms)}
 @keyframes ncard-in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 .pin{font-size:9px;background:#ffe9ec;color:var(--xhs-d);border-radius:4px;padding:0 4px;margin-right:4px}
@@ -487,25 +495,26 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hira
  box-shadow:0 0 0 1px rgba(214,164,0,.45),0 2px 6px rgba(214,164,0,.35)}
 
 .main{background:transparent;padding:0}
-.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;height:100%;border-radius:16px;overflow:visible;box-shadow:none}
-.pane{display:flex;flex-direction:column;background:transparent;overflow-y:auto;min-width:0;max-width:100%;border:0;scrollbar-width:none;-ms-overflow-style:none}
-.cmp .pane:first-child{border-radius:16px 0 0 16px;background-image:linear-gradient(270deg,rgba(255,36,66,.13) 0,rgba(255,36,66,.05) 34px,transparent 88px),linear-gradient(90deg,#FDF3F6 0%,#FFF9FB 45%,#FFFFFF 100%);border:1px solid rgba(255,255,255,.65);border-right:0;box-shadow:none}
-.cmp .pane:last-child{border-radius:0 16px 16px 0;background:#fff;border:1px solid rgba(255,255,255,.65);border-left:1px solid rgba(255,36,66,.10);box-shadow:none}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%;height:100%;min-width:0}
+.pane{display:flex;flex-direction:column;overflow-y:auto;min-width:0;max-width:100%;scrollbar-width:none;-ms-overflow-style:none}
 .pane::-webkit-scrollbar{width:0;height:0;display:none}
 .pane.drag{outline:2px dashed #ff2442;outline-offset:-4px}
-.slot{position:relative;display:flex;align-items:center;justify-content:center;padding:10px 12px 12px;border-bottom:1px solid rgba(16,16,24,.07);background:transparent;min-height:44px}
-.slot .when{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.slot{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:8px 34px 8px 12px;border-bottom:1px solid rgba(16,16,24,.07);background:transparent;min-height:44px}
+.slot .when{font-size:12px;color:#66636d;font-variant-numeric:tabular-nums;white-space:nowrap}
+.slot-role,.diffchip{font-size:11px;font-weight:600;line-height:1.4;border-radius:5px;padding:2px 6px;white-space:nowrap}
+.slot-role{background:#eef0f3;color:#555f6b}
+.slot.right .slot-role{background:#e8f3ed;color:#38644d}
 
 
 .slot .chip{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#fff;border:1px solid #e6e6ec;
  border-radius:6px;padding:2px 7px;color:#3a3a44}
 
-.slot-tools{position:absolute;right:10px;display:flex;align-items:center;gap:8px}
+.slot-tools{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;align-items:center}
 .slot .chg{font-size:11px;color:var(--xhs-d);background:var(--pink);border-radius:6px;padding:1px 7px}
 .slot-x{border:0;background:none;color:#b8b8c0;font-size:15px;line-height:1;cursor:pointer;padding:0 2px;font-family:inherit}
 .slot-x:hover{color:#e01a37}
-.diffchip{font-size:10px;background:#f2f4f7;color:#8a8a96;border:1px solid #e8eaee;border-radius:5px;padding:1px 6px;white-space:nowrap}
-.diffchip.has{background:#dafbe1;border-color:#a7e3b8;color:#116329;font-weight:600}
+.diffchip{margin-left:auto;background:#f1f0f2;color:#68646e}
+.diffchip.has{background:#edf5ef;color:#426c53}
 .slot .lnk{margin-left:auto;font-size:10.5px;color:#8a8a96;text-decoration:none}
 .slot .lnk:hover{color:#e01a37}
 .pmedia{position:relative;width:100%;max-width:780px;aspect-ratio:4/3;margin:0 auto;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
@@ -604,8 +613,8 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .ccard{border:1px solid var(--line);border-radius:12px;padding:11px 12px;cursor:grab;background:#fff;
  transition:transform .14s ease,box-shadow .14s ease,border-color .14s ease}
 .ccard:hover{transform:translateY(-1px);border-color:#e3e3ea;box-shadow:0 4px 14px rgba(16,16,24,.07)}
-.ccard.in-left{border-color:#57606a;background:#f6f8fa}
-.ccard.in-right{border-color:#1f883d;background:#f2fdf5}
+.ccard.in-left{border-color:#cbd2db;background:#f6f8fa}
+.ccard.in-right{border-color:#bddeca;background:#f1faf4}
 .cmsg{font-size:12px;line-height:1.5;margin-bottom:5px;color:#33333a}
 .ctime-main{font-size:13px;font-weight:650;color:#1d1d1f;letter-spacing:.1px}
 .ctime-sub{font-size:10.5px;color:#a8a8b2;margin-top:2px}
@@ -637,62 +646,102 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .sheet button:active{background:#f0f0f4}
 .sheet .cancel{background:#fff;border-color:#e6e6ec;color:#8a8a96}
 @media (max-width:1024px){
-  .app{grid-template-columns:minmax(0,1fr)}
-  .side,.tl{position:fixed;top:0;bottom:0;width:min(84vw,320px);z-index:70;
-   transition:transform .22s ease;background:#fff}
-  .side{left:0;border-right:1px solid #ebebef;transform:translateX(-102%)}
-  .tl{right:0;border-left:1px solid #ebebef;transform:translateX(102%)}
-  .side.open,.tl.open{transform:none}
-  .side,.tl{overscroll-behavior:contain}
-  .note-list,.tl-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-  /* 抽屉打开时锁住底层卡片的滚动 */
-  body.drawer-open{overflow:hidden;height:100%}
-  body.drawer-open .main,body.drawer-open .mbar{pointer-events:none}
-  body.drawer-open .pane{overflow:hidden !important;touch-action:none}
-  .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:65;opacity:0;pointer-events:none;transition:opacity .2s}
-  .backdrop.show{opacity:1;pointer-events:auto}
-  .mbar{display:flex;align-items:center;gap:8px;position:fixed;top:0;left:0;right:0;height:48px;z-index:62;
-   background:#fff;border-bottom:1px solid #ebebef;padding:0 10px}
-  .mbar button{display:inline-flex;align-items:center;gap:5px;border:1px solid #e2e2ea;background:#fff;
-   border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;font-family:inherit;color:#2b2b33;
-   box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05);
-   -webkit-tap-highlight-color:transparent;transition:transform .12s,background .12s}
-  .mbar button .ic{width:13px;height:13px;color:#e01a37;flex:none}
-  .mbar button:active{transform:scale(.96);background:#f6f6f9}
-  .mbar .mtitle{flex:1;text-align:center;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .main{padding:0 8px 8px;padding-top:56px}
-  .cmp{display:flex;width:200%;gap:0;transform:translateX(-50%);
-   transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
+  body{
+    --mobile-gutter:12px;
+    --mobile-top:max(10px,env(safe-area-inset-top));
+    --mobile-bottom:max(10px,env(safe-area-inset-bottom));
+    --mobile-header:54px;
+  }
+  .app{display:block;padding:0;gap:0}
+  .mbar{
+    position:fixed;z-index:62;top:var(--mobile-top);left:var(--mobile-gutter);right:var(--mobile-gutter);
+    height:var(--mobile-header);display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center;gap:8px;padding:6px;
+    background:#fff;border:1px solid rgba(46,25,37,.07);border-radius:16px;
+    box-shadow:0 4px 14px rgba(67,37,49,.08);
+  }
+  .mbar button{
+    display:grid;place-items:center;width:44px;height:44px;padding:0;
+    background:transparent;border:0;border-radius:10px;color:#9e536a;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  }
+  .mbar button .ic{width:23px;height:23px;display:block}
+  .mbar button:active{background:#fbeef3}
+  .m-profile{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+  .m-profile .bav{width:32px;height:32px;background:#f5e8ee}
+  .m-profile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#332a33;font-size:14px;font-weight:650}
+  .sideswitch{
+    display:flex;align-items:center;gap:4px;position:fixed;z-index:61;
+    top:calc(var(--mobile-top) + var(--mobile-header) + 6px);left:var(--mobile-gutter);right:var(--mobile-gutter);
+    padding:3px;background:rgba(255,255,255,.63);border:1px solid #fff;border-radius:12px;
+  }
+  .sideswitch button{
+    flex:1;min-height:32px;padding:4px 8px;border:1px solid transparent;border-radius:8px;background:transparent;
+    font:inherit;font-size:12px;font-weight:550;color:#6b626c;
+  }
+  .sideswitch button.on{background:#fff;border-color:#eee4ea;color:#60434f;font-weight:650;box-shadow:0 1px 3px rgba(55,31,41,.07)}
+  .main{
+    display:block;height:100%;margin:0 var(--mobile-gutter);padding:calc(var(--mobile-top) + var(--mobile-header) + 52px) 0 var(--mobile-bottom);
+    overflow:hidden;
+  }
+  .cmp{
+    display:flex;width:200%;gap:0;transform:translateX(-50%);
+    transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform;
+  }
   .cmp.show-left{transform:translateX(0)}
-  .cmp .pane{flex:0 0 50%;width:50%;min-width:0;border-radius:0}
-  .sideswitch{display:flex;gap:6px;position:fixed;top:52px;left:8px;right:8px;z-index:61}
-  .sideswitch button{flex:1;padding:6px;border-radius:8px;border:1px solid #ececf1;background:#fff;font-size:12px;
-   font-family:inherit;color:#7a7a86}
-  .sideswitch button.on{background:#fff0f2;border-color:#ffd0d7;color:#e01a37;font-weight:600}
-  .main{padding-top:92px}
+  .cmp.show-charts{transform:translateX(-100%)}
+  .cmp .pane,.cmp > .charts{flex:0 0 50%;width:50%;min-width:0;border-radius:17px;overscroll-behavior:contain}
+  .cmp > .charts{padding:16px 14px}
+  .cmp > .charts .ch-lab{color:#817582}
+  .slot{min-height:46px;padding-left:14px;padding-right:43px;border-color:#eee5eb}
+  .slot-tools{right:5px}
+  .slot-x{width:36px;height:36px;color:#807582;font-size:20px}
+  .slot .when{color:#716772}
+  .pghost{flex:none;padding:6px 10px 0}
   .pmedia,.pinfo{touch-action:pan-y}
-  .pmedia{max-width:none}
-  .pinfo{padding:14px 14px 30px}
+  .pmedia{max-width:none;border-radius:11px;background:#f8f3f6}
+  .pmedia .nav{width:36px;height:36px;font-size:17px}
+  .pmedia .nav:disabled{opacity:.55}
+  .pinfo{padding:16px 15px 24px}
+  .p-title{font-size:17px}
+  .p-text{font-size:14px;line-height:1.75}
+  .p-stat > span,.p-meta{color:#817582}
+  .side,.tl{
+    position:fixed;top:var(--mobile-top);bottom:var(--mobile-bottom);width:min(88vw,340px);z-index:70;
+    border:1px solid #fff;border-radius:18px;background:#fff9fb;overflow:hidden;
+    box-shadow:0 12px 32px rgba(49,29,44,.19);transition:transform .22s ease;overscroll-behavior:contain;
+  }
+  .side{left:var(--mobile-gutter);gap:0;transform:translateX(calc(-100% - 26px))}
+  .tl{right:var(--mobile-gutter);bottom:auto;max-height:calc(100dvh - var(--mobile-top) - var(--mobile-bottom));
+    transform:translateX(calc(100% + 26px))}
+  .side.open,.tl.open{transform:none}
+  .side .side-top{padding:12px;border:0;border-bottom:1px solid #f0e5eb;border-radius:0;background:#fff;box-shadow:none}
+  .bsearch{margin:0}
+  .side-top select{min-height:40px;background:#fff8fa;border-color:#f1e2ea}
+  .bcard{margin-top:7px}
+  .notes-card{background:transparent;border:0;border-radius:0;box-shadow:none}
+  .notes-head{display:none}
+  .side .note-list,.tl-body{padding:10px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .ncard{padding:9px;margin-bottom:7px;border-color:#f2e7ed;border-radius:12px}
+  .ncard.active{background:#fff0f4;border-color:#f0d7e0}
+  .ntitle{font-size:13px}
+  .day{color:#766979}
+  .csum{color:#766979}
+  .ccard{padding:12px}
+  .ctime-main{font-size:14px}
+  .tools,.updated-at{display:none}
+  .backdrop{display:block;position:fixed;inset:0;background:rgba(41,23,36,.29);z-index:65;opacity:0;pointer-events:none;transition:opacity .2s}
+  .backdrop.show{opacity:1;pointer-events:auto}
+  body.drawer-open{overflow:hidden;height:100%}
+  body.drawer-open .main,body.drawer-open .mbar,body.drawer-open .sideswitch{pointer-events:none}
+  body.drawer-open .pane{overflow:hidden;touch-action:none}
+  .sheet{
+    left:var(--mobile-gutter);right:var(--mobile-gutter);bottom:var(--mobile-bottom);padding:10px;
+    border:1px solid #fff;border-radius:16px;background:#fff9fb;box-shadow:0 8px 28px rgba(49,29,44,.18);
+  }
+  .sheet button{min-height:42px;border-color:#eee4ea;background:#fff;color:#55454e;font-weight:600}
+  #sh-right{background:#edf5ef;border-color:#dfece3;color:#38644d}
 }
-/* MOBILE-RESTORE：覆盖我新增的桌面样式，让手机回到最初外观 */
-@media (max-width:1024px){
-  .app{display:block;padding:0;gap:0;background:#fff;height:100vh;height:100dvh}
-  .side,.tl{background:#fff;border-radius:0;box-shadow:none;border:0}
-  .notes-card{display:contents}
-  .notes-head{display:flex;padding:0 10px 10px;border:0}
-  .main{display:block;overflow:visible;padding:0 8px 8px;padding-top:92px;background:transparent;border:0;box-shadow:none;border-radius:0}
-  .cmp{display:flex;width:200%;gap:0;transform:translateX(-50%);transition:transform .3s cubic-bezier(.22,.61,.36,1);will-change:transform}
-  .cmp.show-left{transform:translateX(0)}
-  .cmp .pane{flex:0 0 50%;width:50%;min-width:0;border-radius:0;border:0;background:#fff;box-shadow:none}
-  .cmp .pane:first-child{background:#fff;box-shadow:none;border:0}
-  .cmp .pane:last-child{background:#fff;box-shadow:none;border:0}
-  .tools{display:none}
-  .tl .charts{position:relative;left:auto;right:auto;bottom:auto;flex:0 0 50%;height:auto;min-height:0;border:0;border-top:1px solid #f0f0f4;border-radius:0;background:#fff;padding:12px 12px 14px}
-  .ncard{box-shadow:none;border:0;border-bottom:1px solid #f0f0f4;border-radius:0;background:#fff}
-  .ncard.active{background:#fff0f2;border-color:transparent}
-  .nbadge{top:10px}
-}
-
 """
 
 JS = r"""
@@ -807,15 +856,6 @@ function fmtd(v) {
   const n = Number(s.replace(/[^\d]/g, ""));
   return isFinite(n) ? (n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, "") + "万" : String(n)) : s;
 }
-function diffSummary(base, cur) {
-  if (!base || !cur) return { count: 0, parts: [] };
-  const parts = [];
-  if (base.title !== cur.title) parts.push("标题");
-  if (base.content !== cur.content) parts.push("正文");
-  if (JSON.stringify(base.tags || []) !== JSON.stringify(cur.tags || [])) parts.push("标签");
-  if (JSON.stringify(base.images || []) !== JSON.stringify(cur.images || [])) parts.push("图片");
-  return { count: parts.length, parts };
-}
 
 /* ---------- sidebar ---------- */
 // 博主滚轮：滚动切换，停留 650ms 自动确认；上下相邻博主模糊显示
@@ -860,12 +900,20 @@ function pickBlogger(name) {
 function renderBCard() {
   const el = $("#bcard");
   if (!el) return;
-  const n = currentNote();
-  const b = n ? bloggerOf(n) : (D.bloggers[0] || {});
+  const selected = currentNote();
+  const b = selected ? bloggerOf(selected) : (D.bloggers[0] || {});
+  const profile = D.bloggers.find(blogger => blogger.name === state.blogger) || b;
+  const mobileProfile = $("#m-profile");
+  mobileProfile.innerHTML = profile.name ? `
+    ${profile.avatar ? `<img class="bav" src="${src(profile.avatar)}" alt="">` : '<span class="bav" aria-hidden="true"></span>'}
+    <span class="m-profile-name" title="${esc(profile.name)}">${esc(profile.name)}</span>` : "";
   if (!b.name) { el.innerHTML = ""; return; }
   el.innerHTML = `${b.avatar ? `<img class="bav" src="${src(b.avatar)}" alt="">` : '<div class="bav"></div>'}
     <div class="binfo"><div class="bname">${esc(b.name)}</div>
-    <div class="bid">小红书号 ${esc(b.redId || "—")}${b.fans ? " · 粉丝 " + fmt(b.fans) : ""}</div></div>`;
+    <div class="bid">
+      <span>小红书号</span><span class="account-id">${esc(b.redId || "—")}</span>
+      ${b.fans != null && b.fans !== "" ? `<span>粉丝</span><span>${esc(fmt(b.fans))}</span>` : ""}
+    </div></div>`;
   el.title = "打开小红书主页";
   el.onclick = () => window.open(profileUrl(b), "_blank", "noopener");
 }
@@ -911,30 +959,48 @@ function renderList() {
     const st = unseenState(n);
     const thumbSrc = n.thumb ? n.thumb : (n.images && n.images[0] ? src(n.images[0]) : "");
     const thumb = thumbSrc ? `<img src="${thumbSrc}" alt="" loading="lazy" decoding="async">` : "无图";
-    return `<div class="ncard ${i === state.noteIdx ? "active" : ""} ${st ? "unseen" : ""} ${st ? "has-badge" : ""} ${animate ? "in" : ""}"
-      data-i="${i}" data-anchor="note-item" data-nid="${esc(n.noteId || "")}"
+    return `<div class="ncard ${i === state.noteIdx ? "active" : ""} ${st ? "unseen" : ""} ${animate ? "in" : ""}"
+      data-i="${i}"${i === state.noteIdx ? ' aria-current="true"' : ""} data-anchor="note-item" data-nid="${esc(n.noteId || "")}"
       style="--d:${animate ? Math.min(i * 26, 420) : 0}ms">
       <span class="nbar"></span>
-      <div class="nthumb">${thumb}</div>
+      <div class="nthumb-col">
+        ${st === "new" ? '<span class="note-status new">New</span>' :
+          st === "edit" ? '<span class="note-status updated">Update</span>' : ""}
+        <div class="nthumb">${thumb}</div>
+      </div>
       <div class="nbody">
         <div class="ntitle">${n.pinned ? '<span class="pin">置顶</span>' : ""}${esc(n.title)}</div>
-        <div class="ntimes"><span>发布 ${esc(day(n.publishTime))}${n.changeTime ? " · 抓取 " + esc(day(n.changeTime)) : (n.lastUpdate ? " · 编辑 " + esc(day(n.lastUpdate)) : "")}</span><span class="nlike">♥ ${fmt(n.likes)}</span></div>
+        <div class="ntimes">
+          <span>发布</span><time>${esc(day(n.publishTime))}</time>
+          ${n.changeTime || n.lastUpdate ? `<span>${n.changeTime ? "抓取" : "编辑"}</span><time>${esc(day(n.changeTime || n.lastUpdate))}</time>` : ""}
+          <span class="nlike">♥ ${esc(fmt(n.likes))}</span>
+        </div>
       </div>
-      ${st === "new" ? '<span class="nbadge new">New</span>' :
-        st === "edit" ? '<span class="nbadge upd">Update</span>' : ""}
     </div>`;
   }).join("");
-  document.querySelectorAll(".ncard").forEach(el => el.onclick = () => {
-    state.noteIdx = Number(el.dataset.i);
-    state.chartAnim = true;
-    markSeen(currentNote());
-    resetCommits(currentNote());
+  document.querySelectorAll("#nlist .ncard").forEach(el => el.onclick = () => {
+    const nextIdx = Number(el.dataset.i);
+    markSeen(list[nextIdx]);
+    el.classList.remove("unseen");
+    el.querySelector(".note-status")?.remove();
     if (isMobile()) closeDrawers();
-    renderList(); renderCompare(); renderTimeline(); renderCharts();
+    if (state.noteIdx === nextIdx) return;
+
+    const previous = $("#nlist .ncard.active");
+    previous?.classList.remove("active");
+    previous?.removeAttribute("aria-current");
+    el.classList.add("active");
+    el.setAttribute("aria-current", "true");
+
+    state.noteIdx = nextIdx;
+    state.chartAnim = true;
+    resetCommits(list[nextIdx]);
+    renderCompare();
+    renderTimeline();
+    renderCharts();
     savePos();
   });
   document.querySelectorAll(".sortbar button").forEach(b => b.classList.toggle("on", b.dataset.s === state.sort));
-  renderBCard();
 }
 
 /* ---------- compare ---------- */
@@ -965,29 +1031,18 @@ function changedParts(a, b) {  if (!a || !b) return [];
 
 function paneHTML(side, hash, n) {
   const s = snapOf(hash, n);
-  const c = hash ? D.commits.find(x => x.hash === hash) : null;
-  const otherS = snapOf(side === "left" ? state.R : state.L, n);
-  const sum = diffSummary(side === "right" ? otherS : null, s);
-  const lbl = side === "left" ? "基准" : "对比";
-  const _sl = snapOf(state.L, n), _sr = snapOf(state.R, n);
-  const parts = changedParts(_sl, _sr);
-  const badge = side === "right" && hash && s
-    ? (parts.length
-        ? `<span class="diffchip has">${parts.join(" · ")}</span>`
-        : `<span class="diffchip">无变化</span>`)
-    : "";
-  const stamp = s ? (s.crawlTime || "") : "";
-  const L2 = snapOf(state.L, n), R2 = snapOf(state.R, n);
-  const chgList = (L2 && R2) ? [
-    (L2.title || "") !== (R2.title || "") ? "标题" : "",
-    (L2.content || "") !== (R2.content || "") ? "正文" : "",
-    JSON.stringify(L2.tags || []) !== JSON.stringify(R2.tags || []) ? "标签" : "",
-    JSON.stringify(L2.images || []) !== JSON.stringify(R2.images || []) ? "图片" : ""
-  ].filter(Boolean) : [];
-  const chgHtml = chgList.length ? `<span class="chg">${chgList.join(" · ")}</span>` : "";
+  const snapL = snapOf(state.L, n), snapR = snapOf(state.R, n);
+  const label = side === "left" ? "基准" : "对比";
+  const parts = side === "right" && snapL && snapR ? changedParts(snapL, snapR) : null;
+  const badge = parts ? (parts.length
+    ? `<span class="diffchip has" aria-label="内容差异：${parts.join("、")}">${parts.join(" · ")}</span>`
+    : '<span class="diffchip">无内容差异</span>') : "";
+  const stamp = s?.crawlTime || "";
   const slot = `<div class="slot ${side}">
-      <span class="when">${hash ? (stamp ? esc(stamp.slice(0, 16)) : "") : "未选择对比笔记"}</span>
-      <span class="slot-tools">${hash ? `<button class="slot-x" data-side="${side}" title="移除">×</button>` : ""}</span>
+      <span class="slot-role">${label}</span>
+      ${stamp ? `<span class="when">${esc(stamp.slice(0, 16))}</span>` : ""}
+      ${badge}
+      ${hash ? `<span class="slot-tools"><button class="slot-x" data-side="${side}" title="移除${label}" aria-label="移除${label}">×</button></span>` : ""}
     </div>`;
   if (!hash) {
     const msg = side === "left" ? "没有更早的提交" : "未选择对比笔记，可从右侧拖入";
@@ -996,10 +1051,8 @@ function paneHTML(side, hash, n) {
   if (!s) {
     return slot + `<div class="pmedia"></div><div class="pinfo"><div class="p-empty">这个提交里没有这篇笔记</div></div>`;
   }
-  const other = otherS;
   // diff 的 a 端固定取「基准快照」、b 端固定取「对比快照」，
   // 与当前渲染的是哪一栏无关；否则左栏拿自己当基准，删除内容永远标不出来
-  const snapL = snapOf(state.L, n), snapR = snapOf(state.R, n);
   const base = snapL || s;
   const cur = snapR || s;
   // 基准栏渲染自己的图片、对比栏渲染对比快照的图片；
@@ -1121,22 +1174,69 @@ function paintGlow() {
 }
 window.addEventListener("resize", paintGlow);
 
-function renderCompare() {
-  const n = currentNote();
-  if (!n) { $("#cmp").innerHTML = ""; return; }
-  $("#cmp").innerHTML = `<section class="pane" data-side="left" data-anchor="pane-left">${paneHTML("left", state.L, n)}</section>
-    <section class="pane" data-side="right" data-anchor="pane-right">${paneHTML("right", state.R, n)}</section>`;
-  document.querySelectorAll(".pane").forEach(p => {
+const comparePanes = [...document.querySelectorAll("#cmp > .pane")];
+
+function initCompare() {
+  comparePanes.forEach(p => {
     p.addEventListener("dragover", e => { e.preventDefault(); p.classList.add("drag"); });
     p.addEventListener("dragleave", () => p.classList.remove("drag"));
     p.addEventListener("drop", e => {
       e.preventDefault(); p.classList.remove("drag");
       const h = e.dataTransfer.getData("text/plain");
-      if (!h) return;
+      if (!h || !currentNote()) return;
       if (p.dataset.side === "left") state.L = h; else state.R = h;
       renderCompare(); renderTimeline();
     });
   });
+  syncScroll();
+}
+
+function updatePane(pane, html) {
+  // 模板里的图片保持惰性，直到真正插入页面才会加载。
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  if (!pane.firstElementChild || !html) {
+    pane.replaceChildren(template.content);
+    return;
+  }
+
+  const [slot, media, info] = template.content.children;
+  pane.querySelector(".slot").replaceWith(slot);
+
+  const oldMedia = pane.querySelector(".pmedia");
+  const oldImages = [...oldMedia.querySelectorAll("img")];
+  const newImages = [...media.querySelectorAll("img")];
+  const sameGallery = oldImages.length > 0 && oldImages.length === newImages.length &&
+    oldImages.every((img, i) => img.getAttribute("src") === newImages[i].getAttribute("src"));
+  if (sameGallery) {
+    oldMedia.className = media.className;
+  } else {
+    (oldMedia.closest(".pghost") || oldMedia).replaceWith(media);
+  }
+
+  const oldInfo = pane.querySelector(".pinfo");
+  const oldAuthor = oldInfo.querySelector(".p-author");
+  const newAuthor = info.querySelector(".p-author");
+  const oldAvatar = oldAuthor?.querySelector("img");
+  const newAvatar = newAuthor?.querySelector("img");
+  if (oldAvatar && newAvatar && oldAvatar.getAttribute("src") === newAvatar.getAttribute("src")) {
+    oldAuthor.querySelector(".nm").textContent = newAuthor.querySelector(".nm").textContent;
+    while (oldAuthor.nextSibling) oldAuthor.nextSibling.remove();
+    newAuthor.remove();
+    oldInfo.append(...info.childNodes);
+  } else {
+    oldInfo.replaceWith(info);
+  }
+}
+
+function renderCompare() {
+  const n = currentNote();
+  comparePanes.forEach(pane => {
+    const side = pane.dataset.side;
+    updatePane(pane, n ? paneHTML(side, side === "left" ? state.L : state.R, n) : "");
+    pane.scrollTop = 0;
+  });
+  if (!n) return;
   document.querySelectorAll(".slot-x").forEach(btn => {
     btn.onclick = (e) => {
       e.stopPropagation();
@@ -1147,8 +1247,6 @@ function renderCompare() {
   document.querySelectorAll(".pmedia img[data-zoom]").forEach(img => {
     img.onclick = () => { $("#lbimg").src = img.dataset.zoom; $("#lb").classList.add("show"); };
   });
-  const mt = document.getElementById("m-title");
-  if (mt) mt.textContent = n.title;
   document.querySelectorAll(".pmedia .nav").forEach(b => {
     b.onclick = () => stepImage(Number(b.dataset.d));
   });
@@ -1156,7 +1254,9 @@ function renderCompare() {
     attachImageDrag();
     attachSideDrag();
   }
-  syncScroll();  paintGlow();  setTimeout(paintGlow, 400);
+  applyTracks();
+  paintGlow();
+  setTimeout(paintGlow, 400);
 }
 
 /* ---------- 跟手拖动 ---------- */
@@ -1191,7 +1291,8 @@ function attachImageDrag() {
     const pane = media.closest(".pane");
     const side = pane ? pane.dataset.side : "right";
     const len = track.children.length;
-    if (len <= 1) return;
+    if (len <= 1 || media.dataset.swipeBound) return;
+    media.dataset.swipeBound = "true";
 
     let sx = 0, sy = 0, dx = 0, dragging = false, decided = false;
 
@@ -1291,8 +1392,7 @@ function snapSide() {
 }
 
 function syncScroll() {
-  const panes = Array.from(document.querySelectorAll(".pane"));
-  if (panes.length < 2) return;
+  const panes = comparePanes;
 
   // 谁是用户正在操作的那一侧，就由谁驱动另一侧；
   // 程序设置 scrollTop 产生的 scroll 事件因为"不是 leader"会被直接忽略，不会回声。
@@ -1326,7 +1426,6 @@ function commitTime(c, n) {
 }
 
 function renderTimeline() {
-  renderCharts();
   const n = currentNote();
   const all = noteCommits(n);
   const list = all;
@@ -1755,7 +1854,14 @@ const UX = (() => {
   return { add, send };
 })();
 
-function renderAll() { renderList(); renderCompare(); renderTimeline(); renderCharts(); mobileSync(); }
+function renderAll() {
+  renderList();
+  renderBCard();
+  renderCompare();
+  renderTimeline();
+  mobileSync();
+  renderCharts();
+}
 
 /* ---------- 移动端交互 ---------- */
 /* ---------- 移动端交互 ---------- */
@@ -1793,9 +1899,14 @@ function setSide(side) {
     cmp.style.transform = "";
     cmp.style.transition = "";
     cmp.classList.toggle("show-left", left);
+    cmp.classList.toggle("show-charts", side === "charts");
   }
-  document.querySelectorAll("#sideswitch button").forEach(x =>
-    x.classList.toggle("on", x.dataset.s === side));
+  document.querySelectorAll("#sideswitch button").forEach(button => {
+    const active = button.dataset.s === side;
+    button.classList.toggle("on", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  if (side === "charts") renderCharts();
 }
 
 function stepImage(d) {
@@ -1850,11 +1961,9 @@ function mobileCarousel() {
   const cmp = document.querySelector(".cmp");
   const charts = document.getElementById("charts");
   const app = document.querySelector(".app");
-  const tl = document.querySelector(".tl");
   if (!cmp || !charts || !app) return;
   if (window.innerWidth <= 1024) {
-    // 手机端：数据图跟着"变更"抽屉走
-    if (tl && charts.parentElement !== tl) tl.appendChild(charts);
+    if (charts.parentElement !== cmp) cmp.appendChild(charts);
   } else if (charts.parentElement !== app) {
     app.appendChild(charts);
   }
@@ -1889,29 +1998,21 @@ function mobileSync() {
   mobileCarousel();
   renderStrip();
 }
-const mbarEl = document.querySelector(".mbar");
-// 原始移动端顶栏：笔记 / 变更 两个按钮
-const notesBtn = document.getElementById("m-notes");
-if (notesBtn) notesBtn.onclick = () => openDrawer(".side");
-const logBtn = document.getElementById("m-log");
-if (logBtn) logBtn.onclick = () => openDrawer(".tl");
-
-const menuBtn = document.getElementById("m-menu");
-if (menuBtn) {
-  menuBtn.onclick = (e) => {
-    e.stopPropagation();
-    const side = document.querySelector(".side");
-    const open = side && side.classList.contains("open");
-    if (open) { closeDrawers(); mbarEl.classList.remove("open"); }
-    else { openDrawer(".side"); mbarEl.classList.add("open"); }
+[["#m-notes", ".side"], ["#m-log", ".tl"]].forEach(([button, drawer]) => {
+  $(button).onclick = () => {
+    if ($(drawer).classList.contains("open")) closeDrawers();
+    else openDrawer(drawer);
   };
-}
+});
 const cmpEl = document.querySelector(".cmp");
 if (cmpEl) cmpEl.addEventListener("scroll", () => {
   if (window._blurRaf) cancelAnimationFrame(window._blurRaf);
   window._blurRaf = requestAnimationFrame(blurEdges);
 }, { passive: true });
-window.addEventListener("resize", () => { mobileCarousel(); });
+window.addEventListener("resize", () => {
+  mobileCarousel();
+  if ($("#cmp").classList.contains("show-charts")) renderCharts();
+});
 window.addEventListener("load", () => { mobileCarousel(); });
 $("#backdrop").onclick = () => { closeDrawers(); closeSheet(); };
 $("#sh-left").onclick = () => {
@@ -1937,11 +2038,16 @@ restorePos();                 // 恢复上次浏览的博主与笔记
 renderBloggerSelect();
 resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
+initCompare();
 renderAll();
 
-$("#tlupdated").textContent = D.builtAt ? D.builtAt.slice(5, 16) : "";
+$("#tlupdated").textContent = D.builtAt ? "更新时间：" + D.builtAt : "";
 document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
-  state.sort = b.dataset.s; renderList(); renderCompare(); renderTimeline();
+  const selected = currentNote();
+  state.sort = b.dataset.s;
+  state.noteIdx = Math.max(0, visibleNotes().indexOf(selected));
+  renderList();
+  savePos();
 });
 $("#lb").onclick = () => $("#lb").classList.remove("show");
 document.addEventListener("keydown", (e) => {
@@ -1959,6 +2065,7 @@ HTML = """<!DOCTYPE html>
 </head>
 <body>
 <div class="app">
+  <div class="updated-at" id="tlupdated"></div>
   <aside class="side">
     <div class="side-top">
       <div class="bsearch">
@@ -1976,26 +2083,31 @@ HTML = """<!DOCTYPE html>
       <div class="note-list" id="nlist"></div>
     </div>
   </aside>
-  <main class="main"><div class="cmp" id="cmp"></div></main>
+  <main class="main">
+    <div class="cmp" id="cmp">
+      <section class="content-panel pane" data-side="left" data-anchor="pane-left"></section>
+      <section class="content-panel pane" data-side="right" data-anchor="pane-right"></section>
+    </div>
+  </main>
   <aside class="tl">
     <div class="tl-body" id="tlbody"></div>
   </aside>
   <aside class="tools">
-    <div class="tool-time" id="tlupdated"></div>
     <a class="tool-ico" href="/jobs.html" target="_blank" rel="noopener" title="任务监控" data-anchor="tool-jobs">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2.5"/><path d="M2 6.5h12M5.6 1.6v2.6M10.4 1.6v2.6"/></svg>
     </a>
   </aside>
-  <div class="charts" id="charts" data-anchor="chart-panel"></div>
+  <div class="content-panel charts" id="charts" data-anchor="chart-panel"></div>
 </div>
 <div class="mbar">
-  <button id="m-notes"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>笔记</button>
-  <span class="mtitle" id="m-title"></span>
-  <button id="m-log"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 4.6V8l2.4 1.4"/></svg>变更</button>
+  <button id="m-notes" type="button" aria-label="笔记"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg></button>
+  <div class="m-profile" id="m-profile"></div>
+  <button id="m-log" type="button" aria-label="变更"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 4.6V8l2.4 1.4"/></svg></button>
 </div>
 <div class="sideswitch" id="sideswitch">
   <button data-s="left">基准</button>
   <button data-s="right" class="on">对比</button>
+  <button data-s="charts">数据趋势</button>
 </div>
 <div class="backdrop" id="backdrop"></div>
 <div class="sheet" id="sheet">
