@@ -3,7 +3,7 @@
   "data": {
     "note": {
       "noteId": "6b0f7c37000000002c0319fa",
-      "xsecToken": "AB1jsZwsD4hZhbwElS5UZTnQAbG6iEhjbStIkNaFQtUHo=",
+      "xsecToken": "AB1jsZwsD4hZhbwElS5UZTneq24uySPBh1VXiuzpzoEsE=",
       "title": "这个洗面奶好用到怀疑人生",
       "desc": "不知道是不是干搓的原因，每次冲完水鼻子下巴都会变得特别干净！而且睡醒额头基本不咋出油了，黑头油脂粒长得明显慢了好多！！不是心理作用！！！个人觉得几十块完全无可挑剔 #point[话题]# #贝峰[话题]#",
       "type": "normal",
@@ -19,16 +19,16 @@
         "liked": false,
         "likedCount": "1102",
         "sharedCount": "",
-        "commentCount": "335",
-        "collectedCount": "786",
+        "commentCount": "337",
+        "collectedCount": "785",
         "collected": false
       },
       "imageList": [
         {
           "width": 1920,
           "height": 2560,
-          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612091330/2e50b80c54813fc2b38a97d2095fd893/notes_pre_post/1040g3k83288n14bgn60g5ngtodl08uospipsg7g!nd_dft_wlteh_webp_3",
-          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612091330/ba4645d7caa1520e1e504ce5e6ab7ccb/notes_pre_post/1040g3k83288n14bgn60g5ngtodl08uospipsg7g!nd_prv_wlteh_webp_3",
+          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612100124/4badc7cf78716d3c47fae16fcc67da45/notes_pre_post/1040g3k83288n14bgn60g5ngtodl08uospipsg7g!nd_dft_wlteh_webp_3",
+          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612100124/4a168f797d2088cdbe01cf54f2b95ace/notes_pre_post/1040g3k83288n14bgn60g5ngtodl08uospipsg7g!nd_prv_wlteh_webp_3",
           "livePhoto": true
         }
       ]
@@ -277,45 +277,6 @@
           "showTags": []
         },
         {
-          "id": "6b0f8955000000003102f57d",
-          "noteId": "6b0f7c37000000002c0319fa",
-          "content": "请问一下这个使用方法是怎么样？是先把脸清洁干净后上脸敷吗？还是说要刮。",
-          "likeCount": "0",
-          "createTime": 1796180310000,
-          "ipLocation": "浙江",
-          "liked": false,
-          "userInfo": {
-            "userId": "5c01f3dd00000000050199f5",
-            "nickname": "123",
-            "nickName": "",
-            "avatar": ""
-          },
-          "subCommentCount": "1",
-          "subComments": [
-            {
-              "id": "6b0f8a0300000000300044b1",
-              "noteId": "6b0f7c37000000002c0319fa",
-              "content": "这个就是清洁的，直接用就可以",
-              "likeCount": "0",
-              "createTime": 1796180484000,
-              "ipLocation": "陕西",
-              "liked": false,
-              "userInfo": {
-                "userId": "5e1dc36a0000000001007b1c",
-                "nickname": "小查饿了",
-                "nickName": "",
-                "avatar": ""
-              },
-              "subCommentCount": "",
-              "subComments": null,
-              "showTags": [
-                "is_author"
-              ]
-            }
-          ],
-          "showTags": []
-        },
-        {
           "id": "6b104290000000003101218c",
           "noteId": "6b0f7c37000000002c0319fa",
           "content": "是去毳毛还是黑头",
@@ -332,9 +293,27 @@
           "subCommentCount": "0",
           "subComments": [],
           "showTags": []
+        },
+        {
+          "id": "6b10d8c30000000032014f2d",
+          "noteId": "6b0f7c37000000002c0319fa",
+          "content": "在哪买",
+          "likeCount": "1",
+          "createTime": 1796266180000,
+          "ipLocation": "四川",
+          "liked": false,
+          "userInfo": {
+            "userId": "5b62af374eacab1dae395803",
+            "nickname": "艾琳",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "0",
+          "subComments": [],
+          "showTags": []
         }
       ],
-      "cursor": "6b104290000000003101218c",
+      "cursor": "6b10d8c30000000032014f2d",
       "hasMore": true
     }
   }
