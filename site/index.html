@@ -258,7 +258,7 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
 .lb img{max-width:100%;max-height:100%;object-fit:contain}
 
 /* ---------- 移动端 ---------- */
-.mbar,.mobile-data-toggle{display:none}
+.mbar{display:none}
 .backdrop{display:none}
 .sideswitch{display:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:80;background:#fff;border-radius:16px 16px 0 0;
@@ -315,33 +315,8 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
   }
   .cmp.show-left{transform:translateX(0)}
   .cmp .pane{flex:0 0 50%;width:50%;min-width:0;border-radius:17px;overscroll-behavior:contain}
-  .mobile-data-toggle{
-    position:fixed;right:var(--mobile-gutter);bottom:var(--mobile-bottom);z-index:64;
-    display:grid;place-items:center;width:48px;height:48px;padding:0;
-    border:1px solid #f0dfe7;border-radius:16px;background:#fff;color:#9e536a;
-    box-shadow:0 5px 18px rgba(67,37,49,.15);touch-action:manipulation;
-    transition:background .26s ease,color .26s ease;
-  }
-  .mobile-data-toggle[aria-expanded="true"]{background:#fff0f5;color:#864458}
-  .mobile-data-toggle svg{width:24px;height:24px}
-  .mobile-data-toggle g{transform-box:view-box;transform-origin:center;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .22s ease}
-  .mobile-data-toggle .data-close{transform:rotate(-55deg) scale(.65);opacity:0}
-  .mobile-data-toggle[aria-expanded="true"] .data-close{transform:none;opacity:1}
-  .mobile-data-toggle[aria-expanded="true"] .data-icon{transform:rotate(45deg) scale(.65);opacity:0}
-  .app .charts{
-    position:fixed;z-index:63;left:var(--mobile-gutter);right:var(--mobile-gutter);
-    bottom:calc(var(--mobile-bottom) + 58px);height:min(55dvh,420px);
-    padding:16px 14px;background:#fffbfd;border-color:#f2e5ed;
-    box-shadow:0 10px 32px rgba(67,37,49,.14);
-    transform:translateY(12px) scale(.95);transform-origin:bottom right;
-    opacity:0;visibility:hidden;pointer-events:none;
-    transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .22s ease,visibility 0s linear .3s;
-  }
-  body.mobile-data-open .app .charts{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
-  .app .charts .ch-lab{color:#817582}
-  @media (prefers-reduced-motion:reduce){
-    .mobile-data-toggle,.mobile-data-toggle g,.app .charts{transition:none}
-  }
+  .tl > .charts{flex:0 0 44dvh;padding:8px 10px 10px;background:transparent;border:0;border-radius:0}
+  .tl > .charts .ch-lab{color:#817582}
   .slot{min-height:46px;padding-left:14px;padding-right:43px;border-color:#eee5eb}
   .slot-tools{right:5px}
   .slot-x{width:36px;height:36px;color:#807582;font-size:20px}
@@ -361,8 +336,7 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
     box-shadow:0 12px 32px rgba(49,29,44,.19);transition:transform .22s ease;overscroll-behavior:contain;
   }
   .side{left:var(--mobile-gutter);gap:0;transform:translateX(calc(-100% - 26px))}
-  .tl{right:var(--mobile-gutter);bottom:auto;max-height:calc(100dvh - var(--mobile-top) - var(--mobile-bottom));
-    transform:translateX(calc(100% + 26px))}
+  .tl{right:var(--mobile-gutter);transform:translateX(calc(100% + 26px))}
   .side.open,.tl.open{transform:none}
   .side .side-top{padding:12px;border:0;border-bottom:1px solid #f0e5eb;border-radius:0;background:#fff;box-shadow:none}
   .bsearch{margin:0}
@@ -438,12 +412,6 @@ mark.del{background:#ffe3e0;color:#82071e;border-radius:2px;padding:0 1px;box-sh
   <button data-s="left">基准</button>
   <button data-s="right" class="on">对比</button>
 </div>
-<button class="mobile-data-toggle" id="m-data" type="button" aria-label="展开数据趋势" aria-controls="charts" aria-expanded="false">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <g class="data-icon"><path d="M4 4v16h16M7 15l4-5 4 2 5-6"/></g>
-    <g class="data-close"><path d="m6 6 12 12M18 6 6 18"/></g>
-  </svg>
-</button>
 <div class="backdrop" id="backdrop"></div>
 <div class="sheet" id="sheet">
   <button id="sh-left">设为基准</button>
@@ -1585,6 +1553,7 @@ function openDrawer(sel) {
   closeDrawers();
   const el = document.querySelector(sel);
   if (el) el.classList.add("open");
+  if (sel === ".tl" && isMobile()) renderCharts();
   $("#backdrop").classList.add("show");
   document.body.classList.add("drawer-open");
 }
@@ -1676,23 +1645,19 @@ function renderStrip() {
     el.onclick = () => { if (isMobile()) openSheet(el.dataset.h); };
   });
 }
-function setMobileData(open) {
-  const button = $("#m-data");
-  document.body.classList.toggle("mobile-data-open", open);
-  button.setAttribute("aria-expanded", String(open));
-  button.setAttribute("aria-label", open ? "收起数据趋势" : "展开数据趋势");
-  if (open) renderCharts();
+function placeCharts() {
+  const container = isMobile() ? $(".tl") : $(".app");
+  container.appendChild($("#charts"));
 }
-$("#m-data").onclick = () => setMobileData(!document.body.classList.contains("mobile-data-open"));
+mq.addEventListener("change", () => {
+  placeCharts();
+  renderCharts();
+});
 [["#m-notes", ".side"], ["#m-log", ".tl"]].forEach(([button, drawer]) => {
   $(button).onclick = () => {
     if ($(drawer).classList.contains("open")) closeDrawers();
     else openDrawer(drawer);
   };
-});
-window.addEventListener("resize", () => {
-  if (!isMobile()) setMobileData(false);
-  else if (document.body.classList.contains("mobile-data-open")) renderCharts();
 });
 $("#backdrop").onclick = () => { closeDrawers(); closeSheet(); };
 $("#sh-left").onclick = () => {
@@ -1719,6 +1684,7 @@ renderBloggerSelect();
 resetCommits(currentNote());
 // 不在启动时标记已读：默认展示的那篇如果刚有更新，也要让红色/黄色提醒显示出来
 initCompare();
+placeCharts();
 renderAll();
 
 $("#tlupdated").textContent = D.builtAt ? "更新时间：" + D.builtAt : "";
@@ -1731,9 +1697,7 @@ document.querySelectorAll(".sortbar button").forEach(b => b.onclick = () => {
 });
 $("#lb").onclick = () => $("#lb").classList.remove("show");
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  if ($("#lb").classList.contains("show")) $("#lb").classList.remove("show");
-  else if (document.body.classList.contains("mobile-data-open")) setMobileData(false);
+  if (e.key === "Escape") $("#lb").classList.remove("show");
 });
 </script>
 </body>
