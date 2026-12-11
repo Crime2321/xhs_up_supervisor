@@ -17,24 +17,24 @@
       },
       "interactInfo": {
         "liked": false,
-        "likedCount": "769",
+        "likedCount": "938",
         "sharedCount": "",
-        "commentCount": "31",
-        "collectedCount": "223",
+        "commentCount": "39",
+        "collectedCount": "277",
         "collected": false
       },
       "imageList": [
         {
           "width": 989,
           "height": 741,
-          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612111101/8e9cad74529a590c22763de3dc2aafd0/1040g2sg328jfj1p22u7g5okaddsoca3mtkitph0!nd_dft_wgth_webp_3",
-          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612111101/c42b4a0e89734dcb6a62b1d1af33ffd6/1040g2sg328jfj1p22u7g5okaddsoca3mtkitph0!nd_prv_wgth_webp_3"
+          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612111313/1f5260622952baa258c97afaec056996/1040g2sg328jfj1p22u7g5okaddsoca3mtkitph0!nd_dft_wgth_webp_3",
+          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612111313/fec4dee3eeae67198717ae8d30566423/1040g2sg328jfj1p22u7g5okaddsoca3mtkitph0!nd_prv_wgth_webp_3"
         },
         {
           "width": 1920,
           "height": 2560,
-          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612111101/ad9489ff63f948494e80c32f51ef4b9c/notes_uhdr/1040g3qo328jfj97t2u705okaddsoca3mntnluao!nd_dft_wlteh_webp_3",
-          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612111101/4da3abbda47df6922287128c6c9da7ca/notes_uhdr/1040g3qo328jfj97t2u705okaddsoca3mntnluao!nd_prv_wlteh_webp_3",
+          "urlDefault": "http://sns-webpic-qc.xhscdn.com/202612111313/c417eabf99d2ce72a0dd1e723fe72867/notes_uhdr/1040g3qo328jfj97t2u705okaddsoca3mntnluao!nd_dft_wlteh_webp_3",
+          "urlPre": "http://sns-webpic-qc.xhscdn.com/202612111313/e2881214686070f1acd05df95f33a8f9/notes_uhdr/1040g3qo328jfj97t2u705okaddsoca3mntnluao!nd_prv_wlteh_webp_3",
           "livePhoto": true
         }
       ]
@@ -82,13 +82,49 @@
           "id": "6b1b5ccc000000002c022ad4",
           "noteId": "6b1a695d000000001203a7d0",
           "content": "他们家这个香味好好闻啊",
-          "likeCount": "0",
+          "likeCount": "1",
           "createTime": 1796955341000,
           "ipLocation": "江苏",
           "liked": false,
           "userInfo": {
             "userId": "6353ef75000000001901e1a8",
             "nickname": "sleep",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "0",
+          "subComments": [],
+          "showTags": []
+        },
+        {
+          "id": "6b1b82b200000000300004dd",
+          "noteId": "6b1a695d000000001203a7d0",
+          "content": "对头皮友好么",
+          "likeCount": "0",
+          "createTime": 1796965042000,
+          "ipLocation": "天津",
+          "liked": false,
+          "userInfo": {
+            "userId": "6472ea6600000000110010ad",
+            "nickname": "璐璐的小猪",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "0",
+          "subComments": [],
+          "showTags": []
+        },
+        {
+          "id": "6b1b72fd000000002c027919",
+          "noteId": "6b1a695d000000001203a7d0",
+          "content": "无花果味会不会甜腻腻的[吧唧R]",
+          "likeCount": "0",
+          "createTime": 1796961022000,
+          "ipLocation": "黑龙江",
+          "liked": false,
+          "userInfo": {
+            "userId": "642c22830000000012011cb9",
+            "nickname": "7iury",
             "nickName": "",
             "avatar": ""
           },
@@ -107,6 +143,42 @@
           "userInfo": {
             "userId": "67c2c7b60000000006011048",
             "nickname": "爱喝一点点奶茶的人",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "0",
+          "subComments": [],
+          "showTags": []
+        },
+        {
+          "id": "6b1b597d000000003401307a",
+          "noteId": "6b1a695d000000001203a7d0",
+          "content": "性价比怎么样",
+          "likeCount": "0",
+          "createTime": 1796954493000,
+          "ipLocation": "山东",
+          "liked": false,
+          "userInfo": {
+            "userId": "68ac4595000000001902140f",
+            "nickname": "兔叽",
+            "nickName": "",
+            "avatar": ""
+          },
+          "subCommentCount": "0",
+          "subComments": [],
+          "showTags": []
+        },
+        {
+          "id": "6b1b4a81000000002c0143c9",
+          "noteId": "6b1a695d000000001203a7d0",
+          "content": "这个可以坚持多久，头皮清爽吗",
+          "likeCount": "0",
+          "createTime": 1796950657000,
+          "ipLocation": "辽宁",
+          "liked": false,
+          "userInfo": {
+            "userId": "699b0bf60000000019032ee0",
+            "nickname": "风一样的女子",
             "nickName": "",
             "avatar": ""
           },
@@ -152,42 +224,6 @@
           "showTags": []
         },
         {
-          "id": "6b1b597d000000003401307a",
-          "noteId": "6b1a695d000000001203a7d0",
-          "content": "性价比怎么样",
-          "likeCount": "0",
-          "createTime": 1796954493000,
-          "ipLocation": "山东",
-          "liked": false,
-          "userInfo": {
-            "userId": "68ac4595000000001902140f",
-            "nickname": "兔叽",
-            "nickName": "",
-            "avatar": ""
-          },
-          "subCommentCount": "0",
-          "subComments": [],
-          "showTags": []
-        },
-        {
-          "id": "6b1b4a81000000002c0143c9",
-          "noteId": "6b1a695d000000001203a7d0",
-          "content": "这个可以坚持多久，头皮清爽吗",
-          "likeCount": "0",
-          "createTime": 1796950657000,
-          "ipLocation": "辽宁",
-          "liked": false,
-          "userInfo": {
-            "userId": "699b0bf60000000019032ee0",
-            "nickname": "风一样的女子",
-            "nickName": "",
-            "avatar": ""
-          },
-          "subCommentCount": "0",
-          "subComments": [],
-          "showTags": []
-        },
-        {
           "id": "6b1adb020000000005037aeb",
           "noteId": "6b1a695d000000001203a7d0",
           "content": "是真的可以维持三天吗[猪头R]你说中国人不骗中国人",
@@ -222,64 +258,9 @@
           "subCommentCount": "0",
           "subComments": [],
           "showTags": []
-        },
-        {
-          "id": "6b1b4d300000000005035142",
-          "noteId": "6b1a695d000000001203a7d0",
-          "content": "糖浆质地会不会不好起泡，冲洗后有残留感吗？",
-          "likeCount": "0",
-          "createTime": 1796951344000,
-          "ipLocation": "河北",
-          "liked": false,
-          "userInfo": {
-            "userId": "69112b930000000032019135",
-            "nickname": "爱吃巧克力",
-            "nickName": "",
-            "avatar": ""
-          },
-          "subCommentCount": "0",
-          "subComments": [],
-          "showTags": []
-        },
-        {
-          "id": "6b1acd87000000003a031f25",
-          "noteId": "6b1a695d000000001203a7d0",
-          "content": "发根蓬松效果真的可以这么好嘛[皱眉R]@点点",
-          "likeCount": "0",
-          "createTime": 1796918663000,
-          "ipLocation": "浙江",
-          "liked": false,
-          "userInfo": {
-            "userId": "64ef096b00000000060315bc",
-            "nickname": "QQ糖",
-            "nickName": "",
-            "avatar": ""
-          },
-          "subCommentCount": "5",
-          "subComments": [
-            {
-              "id": "6b1acd8a0000000034016851",
-              "noteId": "6b1a695d000000001203a7d0",
-              "content": "从笔记描述和评论区反馈来看，这款如我洗发水（JUST AS IAM N1）的发根蓬松效果确实比较突出。\n笔记作者是大油头，用完后反馈头顶发根蓬松、三天不洗头都不油，连戴头盔骑车都没怎么扁塌。评论区也有人简短评价\"很蓬松\"，算是侧面印证了这一点。\n不过需要留意的是，这款主打的是\"油缩力\"——通过控油来实现蓬松感，所以蓬松效果很大程度上取决于你的头皮出油情况。如果你是干性发质，控油型洗发水反而可能让头发更贴头皮。另外个体差异也很大，建议先买小样试试，觉得合适再入正装。",
-              "likeCount": "0",
-              "createTime": 1796918666000,
-              "ipLocation": "",
-              "liked": false,
-              "userInfo": {
-                "userId": "6183ecf0000000001000a284",
-                "nickname": "点点",
-                "nickName": "",
-                "avatar": ""
-              },
-              "subCommentCount": "",
-              "subComments": null,
-              "showTags": []
-            }
-          ],
-          "showTags": []
         }
       ],
-      "cursor": "6b1acd87000000003a031f25",
+      "cursor": "6b1ad08e000000002d000629",
       "hasMore": true
     }
   }
