@@ -4,12 +4,14 @@
 读取 /tmp/refresh_result_<博主>.json（refresh.py 每个博主各写一份）。
 加 --dry-run 只打印不发送。
 """
+import argparse
+import fcntl
 import glob
 import json
 import os
 import subprocess
-import sys
-import time
+import tempfile
+from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
 OUTBOX = "/home/ubuntu/xhs_up_supervisor/logs/notify_outbox.json"
@@ -17,7 +19,9 @@ HERMES = "/home/ubuntu/.hermes/hermes-agent/venv/bin/python"
 URL = "http://212.129.155.192/"
 TZ = timezone(timedelta(hours=8))
 
-dry = "--dry-run" in sys.argv
+SPOOL = Path(OUTBOX).parent / "notify_spool"
+DRAIN_LOCK = SPOOL / "drain.lock"
+MAX_ATTEMPTS = 3
 
 
 def render(data):
@@ -53,54 +57,97 @@ def send(msg):
 
 def load_outbox():
     try:
-        return json.load(open(OUTBOX, encoding="utf-8"))
-    except Exception:
+        with open(OUTBOX, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
         return []
 
 
-def save_outbox(items):
-    try:
-        os.makedirs(os.path.dirname(OUTBOX), exist_ok=True)
-        json.dump(items, open(OUTBOX, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    except Exception:
-        pass
+def atomic_json(path, value):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     prefix=".pending-", delete=False) as fh:
+        temporary = Path(fh.name)
+        try:
+            json.dump(value, fh, ensure_ascii=False, indent=1)
+            fh.flush()
+            os.fsync(fh.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
-pending = load_outbox()
-still = []
-for item in pending[:3]:
-    ok, _ = send(item.get("msg") or "")
-    if not ok:
-        still.append(item)
-still.extend(pending[3:])
+def result_messages():
+    for path in sorted(glob.glob("/tmp/refresh_result_*.json")) + ["/tmp/refresh_result.json"]:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except FileNotFoundError:
+            continue
+        if data.get("details"):
+            yield render(data)
 
 
-results = []
-for path in sorted(glob.glob("/tmp/refresh_result_*.json")) + ["/tmp/refresh_result.json"]:
-    if not os.path.exists(path):
-        continue
-    try:
-        data = json.load(open(path, encoding="utf-8"))
-    except Exception:
-        continue
-    if data.get("details"):
-        results.append(data)
+def queue_results():
+    SPOOL.mkdir(parents=True, exist_ok=True)
+    for message in result_messages():
+        # Use a unique ID so separate runs can queue updates independently.
+        with tempfile.NamedTemporaryFile(dir=SPOOL, prefix=".id-") as reservation:
+            path = Path(reservation.name).with_name(Path(reservation.name).name[1:] + ".json")
+            atomic_json(path, {"msg": message,
+                               "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")})
 
-for data in results:
-    msg = render(data)
-    if dry:
-        print(msg)
-        print()
-        continue
-    ok, out = send(msg)
-    if ok:
-        print(msg)
-    else:
-        still.append({"msg": msg,
-                      "at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S"),
-                      "reason": out[:200]})
-        print("NOTIFY FAILED, queued:", out[:200])
 
-save_outbox(still)
-if still and not dry:
-    sys.exit(2)
+def drain():
+    SPOOL.mkdir(parents=True, exist_ok=True)
+    with DRAIN_LOCK.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+
+        # New notifications go first. Rotate a failed item and stop this batch
+        # to avoid hammering a rate-limited gateway.
+        queued = sorted(SPOOL.glob("id-*.json"), key=lambda path: path.stat().st_mtime)
+        for path in queued[:MAX_ATTEMPTS]:
+            with path.open(encoding="utf-8") as fh:
+                item = json.load(fh)
+            ok, error = send(item["msg"])
+            if not ok:
+                os.utime(path)
+                print("Notification queued for retry:", error[:200], flush=True)
+                return
+            path.unlink()
+            print("Notification sent", flush=True)
+
+        pending = load_outbox()
+        budget = MAX_ATTEMPTS - min(len(queued), MAX_ATTEMPTS)
+        for _ in range(min(len(pending), budget)):
+            item = pending.pop(0)
+            ok, error = send(item["msg"])
+            if not ok:
+                pending.append(item)
+                print("Outbox retry failed:", error[:200], flush=True)
+            atomic_json(Path(OUTBOX), pending)
+            if not ok:
+                break
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--queue", action="store_true")
+    mode.add_argument("--drain", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if args.dry_run:
+        for message in result_messages():
+            print(message, end="\n\n")
+        return
+    if not args.drain:
+        queue_results()
+    if not args.queue:
+        drain()
+
+
+if __name__ == "__main__":
+    main()
